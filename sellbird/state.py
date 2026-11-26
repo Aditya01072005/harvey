@@ -683,6 +683,107 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE usage_log ADD COLUMN ollama_calls INTEGER DEFAULT 0;
     """,
+
+    # v25: Local multi-product sales intelligence
+    """
+    CREATE TABLE IF NOT EXISTS local_businesses (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        website TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        industry TEXT DEFAULT '',
+        profile_json TEXT NOT NULL DEFAULT '{}',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS local_products (
+        id TEXT PRIMARY KEY,
+        business_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        pricing TEXT DEFAULT '',
+        benefits_json TEXT NOT NULL DEFAULT '[]',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (business_id)
+            REFERENCES local_businesses(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS local_product_icps (
+        id TEXT PRIMARY KEY,
+        product_id TEXT NOT NULL UNIQUE,
+        profile_json TEXT NOT NULL DEFAULT '{}',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (product_id)
+            REFERENCES local_products(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS local_product_prospects (
+        id TEXT PRIMARY KEY,
+        product_id TEXT NOT NULL,
+        company_name TEXT NOT NULL,
+        website TEXT DEFAULT '',
+        contact_name TEXT DEFAULT '',
+        contact_title TEXT DEFAULT '',
+        contact_email TEXT DEFAULT '',
+        source_text TEXT DEFAULT '',
+        source_url TEXT DEFAULT '',
+        research_json TEXT NOT NULL DEFAULT '{}',
+        signals_json TEXT NOT NULL DEFAULT '[]',
+        problem_statement TEXT DEFAULT '',
+        score INTEGER NOT NULL DEFAULT 0
+            CHECK (score BETWEEN 0 AND 100),
+        score_reason TEXT DEFAULT '',
+        outreach_json TEXT NOT NULL DEFAULT '{}',
+        reply_text TEXT DEFAULT '',
+        reply_classification_json TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'new',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (product_id)
+            REFERENCES local_products(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS local_ai_jobs (
+        id TEXT PRIMARY KEY,
+        business_id TEXT,
+        product_id TEXT,
+        prospect_id TEXT,
+        task TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'queued'
+            CHECK (status IN (
+                'queued', 'running', 'completed', 'failed'
+            )),
+        input_json TEXT NOT NULL DEFAULT '{}',
+        result_json TEXT NOT NULL DEFAULT '{}',
+        error TEXT DEFAULT '',
+        model TEXT DEFAULT '',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        started_at TIMESTAMP,
+        completed_at TIMESTAMP,
+        FOREIGN KEY (business_id)
+            REFERENCES local_businesses(id) ON DELETE CASCADE,
+        FOREIGN KEY (product_id)
+            REFERENCES local_products(id) ON DELETE CASCADE,
+        FOREIGN KEY (prospect_id)
+            REFERENCES local_product_prospects(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_local_products_business
+        ON local_products(business_id);
+
+    CREATE INDEX IF NOT EXISTS idx_local_prospects_product
+        ON local_product_prospects(product_id);
+
+    CREATE INDEX IF NOT EXISTS idx_local_prospects_score
+        ON local_product_prospects(product_id, score DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_local_jobs_status
+        ON local_ai_jobs(status, created_at);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.

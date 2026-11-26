@@ -4639,3 +4639,11 @@ def start_dashboard(host: str = "127.0.0.1", port: int = 5555):
                     proxy_headers=False, server_header=False, date_header=False)
     finally:
         dashboard_instance.remove(DB_PATH.parent, instance=INSTANCE_ID)
+
+
+
+@app.get("/api/local/hardware")
+async def local_hardware_report():
+    from sellbird.hardware import get_hardware_report
+
+    return await get_hardware_report()
