@@ -58,3 +58,5 @@ sellbird.yaml.*
 harvey.local.yaml
 harvey.local.yaml.*
 harvey.yaml.*
+# Local embedding model weights
+/models/all-MiniLM-L6-v2/

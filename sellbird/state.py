@@ -784,6 +784,41 @@ MIGRATIONS: list[str] = [
     CREATE INDEX IF NOT EXISTS idx_local_jobs_status
         ON local_ai_jobs(status, created_at);
     """,
+
+    # Migration 26: Local semantic evidence storage
+    """
+    CREATE TABLE IF NOT EXISTS local_evidence_chunks (
+        id TEXT PRIMARY KEY,
+        product_id TEXT NOT NULL,
+        prospect_id TEXT NOT NULL,
+        source_url TEXT DEFAULT '',
+        content TEXT NOT NULL,
+        content_hash TEXT NOT NULL,
+        embedding BLOB NOT NULL,
+        embedding_model TEXT NOT NULL,
+        embedding_dimension INTEGER NOT NULL
+            CHECK (embedding_dimension = 384),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+        FOREIGN KEY (product_id)
+            REFERENCES local_products(id)
+            ON DELETE CASCADE,
+
+        FOREIGN KEY (prospect_id)
+            REFERENCES local_product_prospects(id)
+            ON DELETE CASCADE,
+
+        UNIQUE (
+            product_id,
+            prospect_id,
+            content_hash,
+            embedding_model
+        )
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_local_evidence_scope
+    ON local_evidence_chunks(product_id, prospect_id);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.

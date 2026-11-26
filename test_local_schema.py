@@ -24,6 +24,7 @@ async def main():
             "local_product_icps",
             "local_product_prospects",
             "local_ai_jobs",
+            "local_evidence_chunks",
         }
 
         with closing(sqlite3.connect(db_path)) as db:
@@ -47,7 +48,7 @@ async def main():
                     "PASSED" if table in tables else "FAILED"
                 )
 
-            assert version == 25
+            assert version == 26
             assert expected.issubset(tables)
 
             print("\nMULTI-PRODUCT SCHEMA: PASSED")

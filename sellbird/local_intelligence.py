@@ -6,6 +6,8 @@ import json
 from sellbird.brain import Brain
 from sellbird.config import BrainConfig
 from sellbird.local_store import LocalStore
+from sellbird.local_evidence import LocalEvidenceStore
+from sellbird.local_embeddings import EmbeddingError
 
 
 class IntelligenceError(RuntimeError):
@@ -20,6 +22,7 @@ class LocalIntelligence:
         model: str = "qwen3:4b",
     ):
         self.store = store
+        self.evidence = LocalEvidenceStore(store)
 
         self.brain = Brain(
             state=store.state,
@@ -102,8 +105,8 @@ RULES:
 CONTEXT:
 {json.dumps(context, ensure_ascii=False)}
 
-REQUIRED JSON STRUCTURE:
-{json.dumps(schema, ensure_ascii=False)}
+REQUIRED OUTPUT SCHEMA:
+{json.dumps(self._build_json_schema(schema), ensure_ascii=False)}
 
 Populate the required fields with meaningful analysis.
 Do not copy empty example values.
@@ -223,6 +226,52 @@ Return only the requested JSON object.
                 ],
                 "score": prospect["score"],
             }
+
+        if prospect_id is not None:
+
+            context["retrieved_evidence"] = []
+
+            query = (
+                f"{product['name']} "
+                f"{product['description']} "
+                "Company operations, business needs, "
+                "expansion, hiring, technology, "
+                "operational challenges and buying signals"
+            )
+
+            try:
+                results = await self.evidence.search(
+                    product_id=product_id,
+                    prospect_id=prospect_id,
+                    query=query[:1500],
+                    top_k=3,
+                )
+
+                context["retrieved_evidence"] = [
+                    {
+                        "content": item["content"][:1200],
+                        "source_url": item["source_url"],
+                        "similarity": round(
+                            item["similarity"], 4
+                        ),
+                    }
+                    for item in results
+                ]
+
+                if results:
+                    context["prospect"]["source_text"] = (
+                        prospect["source_text"][:1500]
+                    )
+
+                context["retrieval_status"] = (
+                    "completed" if results
+                    else "no_indexed_evidence"
+                )
+
+            except EmbeddingError:
+                context["retrieval_status"] = (
+                    "embedding_unavailable_using_cached_text"
+                )
 
         return context
 
