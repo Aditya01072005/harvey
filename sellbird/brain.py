@@ -193,6 +193,7 @@ class Brain:
         max_retries: int = DEFAULT_MAX_RETRIES,
         agent: str = "",
         task: str = "",
+        json_schema: dict | None = None,
     ) -> str:
         """Send a prompt to the configured provider and return the response.
 
@@ -205,7 +206,7 @@ class Brain:
         """
         timeout = timeout or self.config.timeout_seconds
         return await self._think_transport(
-            prompt, expect_json=expect_json, timeout=timeout, agent=agent, task=task
+            prompt, expect_json=expect_json, timeout=timeout, agent=agent, task=task, json_schema=json_schema,
         )
 
     async def think_json(
@@ -214,21 +215,33 @@ class Brain:
         session_id: str | None = None,
         agent: str = "",
         task: str = "",
+        json_schema: dict | None = None,
     ) -> dict | list | None:
         """Send a prompt and parse the response as JSON."""
         full_prompt = (
             prompt
             + "\n\nRespond ONLY with valid JSON. No markdown, no explanation."
         )
+        kwargs = {
+            "session_id": session_id,
+            "expect_json": True,
+            "agent": agent,
+            "task": task,
+        }
+
+        if json_schema is not None:
+            kwargs["json_schema"] = json_schema
+
         response = await self.think(
-            full_prompt, session_id=session_id, expect_json=True, agent=agent, task=task
+            full_prompt, **kwargs
         )
         self.last_reply_empty = not response
         if not response:
             return None
         parsed = self._extract_json(response)
         if parsed is None:
-            logger.error(f"Failed to parse JSON from brain: {response[:200]}")
+            logger.error("Failed to parse JSON from brain. Task=%s",
+                         task,)
         return parsed
 
     @staticmethod
@@ -273,15 +286,24 @@ class Brain:
         return calls < max_daily_calls
 
     async def _think_transport(self, prompt: str, *, expect_json: bool, timeout: float,
-                               agent: str, task: str) -> str:
+                               agent: str, task: str, json_schema: dict | None = None,) -> str:
         """One call through ``self.transport``. Never raises."""
         if self.paused_reason:
             return ""
         try:
+            kwargs = {
+                "agent": agent,
+                "task": task,
+                "timeout": timeout,
+                "expect_json": expect_json,
+            }
+
+            if json_schema is not None:
+                kwargs["json_schema"] = json_schema
+
             text = await asyncio.wait_for(
-                self.transport(prompt, agent=agent, task=task, timeout=timeout,
-                               expect_json=expect_json),
-                timeout=timeout)
+                self.transport(prompt, **kwargs),
+                timeout=timeout,)
         except asyncio.CancelledError:
             raise
         except Exception as e:

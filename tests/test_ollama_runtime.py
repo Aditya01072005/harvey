@@ -147,3 +147,65 @@ async def test_brain_recovers_after_ollama_outage_without_fallback():
         f"{OLLAMA_URL}/api/tags",
         f"{OLLAMA_URL}/api/generate",
     ]
+
+
+@pytest.mark.asyncio
+async def test_structured_output_schema():
+    import json
+    import httpx
+
+    from sellbird.ollama_runtime import OllamaRuntime
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "summary": {"type": "string"},
+            "score": {"type": "integer"},
+        },
+        "required": ["summary", "score"],
+        "additionalProperties": False,
+    }
+
+    captured = {}
+
+    def handler(request):
+        captured.update(json.loads(request.content))
+
+        return httpx.Response(
+            200,
+            json={
+                "response": json.dumps({
+                    "summary": "Test result",
+                    "score": 80,
+                }),
+                "prompt_eval_count": 50,
+                "eval_count": 20,
+            },
+        )
+
+    transport = httpx.MockTransport(handler)
+
+    async with httpx.AsyncClient(
+        transport=transport
+    ) as client:
+
+        runtime = OllamaRuntime(
+            model="qwen3:4b",
+            client=client,
+        )
+
+        result = await runtime(
+            "Generate a structured response",
+            agent="test",
+            task="schema_test",
+            timeout=30,
+            expect_json=True,
+            json_schema=schema,
+        )
+
+    assert captured["format"] == schema
+    assert captured["options"]["temperature"] == 0.0
+    assert captured["model"] == "qwen3:4b"
+    assert captured["stream"] is False
+    assert captured["think"] is False
+    assert json.loads(result)["score"] == 80

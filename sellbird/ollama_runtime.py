@@ -87,6 +87,7 @@ class OllamaRuntime:
         task: str,
         timeout: float,
         expect_json: bool,
+        json_schema: dict | None = None,
     ) -> str:
         started = time.monotonic()
         input_tokens = output_tokens = 0
@@ -99,7 +100,10 @@ class OllamaRuntime:
                 "think": False,
                 "options": {"temperature": 0.2, "num_ctx": 4096},
             }
-            if expect_json:
+            if json_schema is not None:
+                body["format"] = json_schema
+                body["options"]["temperature"] = 0.0
+            elif expect_json:
                 body["format"] = "json"
             try:
                 response = await self._request(
