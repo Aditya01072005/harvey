@@ -325,12 +325,11 @@ class FallbackCrawler:
 
 def brain_section(brain_config: BrainConfig) -> dict:
     """The ``brain:`` block to write back, so retraining keeps the choice."""
-    section = {"provider": brain_config.provider}
-    if brain_config.model:
-        section["model"] = brain_config.model
-    if brain_config.reasoning_effort:
-        section["reasoning_effort"] = brain_config.reasoning_effort
-    return section
+    return {
+        "provider": brain_config.provider,
+        "model": brain_config.model,
+        "timeout_seconds": brain_config.timeout_seconds,
+    }
 
 
 # What training learns from a website. Retraining replaces exactly these and
@@ -476,6 +475,10 @@ class Trainer:
         """
         load_dotenv()
         await self.state.init_db()
+        problem = await self.brain.preflight()
+        if problem:
+            print(f"\nERROR: Local Ollama is unavailable: {problem}")
+            return None
 
         url = _normalize_start_url(url)
         parsed = urlparse(url)
@@ -1003,7 +1006,7 @@ What prospects do instead of buying a solution like ours:
                 },
             },
             "usage": {
-                "max_daily_claude_percent": 80,
+                "max_daily_ai_percent": 80,
                 "heartbeat_interval_minutes": 15,
                 "quiet_hours": {
                     "start": "22:00",

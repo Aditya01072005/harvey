@@ -246,7 +246,7 @@ function onlyYou() {
 }
 
 let _report = null;     // /api/agent/report: name, chip, the day, the log
-function agentName() { return (_report && _report.name) || 'Your agent'; }
+function agentName() { return (_report && _report.name) || 'Sellbird'; }
 function agentWho() { return '<span class="agent-name">' + escHtml(agentName()) + '</span>'; }
 
 // The page opens with an eyebrow, one badge and a sentence that says where things stand.
@@ -276,23 +276,23 @@ function toneBadge(tone, text) {
 }
 function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
-// The chip in the top bar: is the agent at work, connected, or not there.
+// The chip in the top bar: is Sellbird's local engine running?
 function renderAgentChip() {
   const el = document.getElementById('agent-chip');
   if (!el || !_report) return;
   const name = agentName();
   const words = {
     working: '<b>' + escHtml(name) + '</b> is working',
-    connected: '<b>' + escHtml(name) + '</b> connected',
-    not_connected: 'Agent not connected',
-    off: 'Agent cut off',
+    connected: '<b>' + escHtml(name) + '</b> ready',
+    not_connected: 'Sellbird is not running',
+    off: 'Local inference is paused',
   };
   const state = own(words, _report.chip) ? _report.chip : 'not_connected';
   el.className = 'agentchip ' + state.replace('_', '-');
   if (state === 'working') el.classList.add('working');
   if (state === 'connected') el.classList.add('connected');
   el.querySelector('.lbl').innerHTML = words[state];
-  el.setAttribute('aria-label', el.querySelector('.lbl').textContent + '. Open Your agent');
+  el.setAttribute('aria-label', el.querySelector('.lbl').textContent + '. Open Local AI');
 }
 
 async function loadAgentReport() {
@@ -1877,21 +1877,18 @@ async function loadLogs() {
 
 // ── Pipeline data ──
 
-// Calls today per subscription — each labelled with the provider it ran on.
+// Local Ollama calls today.
 function brainCallChips(data) {
   const chip = (label, n) => '<span class="chip">' + label + ' calls today <b>' + escHtml(String(n || 0)) + '</b></span>';
-  const codex = data.codex_calls_today || 0;
+  const ollama = data.ollama_calls_today || 0;
   const st = data.brain_status || {};
   // A paused brain must not look healthy: say so, and why.
   const paused = st.status === 'paused'
     ? '<span class="chip" title="' + escHtml(st.reason || '') + '">' +
-      escHtml(st.provider === 'codex' ? 'Codex' : 'Brain') + ' <b>paused</b>: ' +
+      escHtml(st.provider === 'ollama' ? 'Ollama' : 'Brain') + ' <b>paused</b>: ' +
       escHtml((st.reason || '').slice(0, 120)) + '</span>'
     : '';
-  if (data.brain_provider === 'codex') {
-    return paused + chip('Codex', codex) + (data.claude_calls_today ? chip('Claude', data.claude_calls_today) : '');
-  }
-  return paused + chip('Claude', data.claude_calls_today) + (codex ? chip('Codex', codex) : '');
+  return paused + chip('Ollama', ollama);
 }
 
 function fmtTokens(n) {
@@ -1913,19 +1910,14 @@ function emailTag(p) {
     escHtml(m.label) + '</span>';
 }
 
-// Quota gauges for the ACTIVE provider only: Claude's are the numbers
-// `/usage` shows in Claude Code; Codex's are the ChatGPT plan's limits.
-// When they can't be read, say so rather than hiding the card.
+// Ollama is local-only, so there is no external subscription quota gauge.
 function quotaCardHtml(data) {
   const provider = data && data.quota_provider;
   if (!provider) return '';
-  const title = provider === 'codex' ? 'Codex (ChatGPT plan) Quota' : 'Claude Subscription Quota';
+  const title = 'Ollama Local Inference';
   let html = '<h2>' + escHtml(title) + '</h2>';
   if (!data.quota || !Object.keys(data.quota).length) {
-    const why = provider === 'codex'
-      ? "Quota unavailable: Sellbird couldn't read your ChatGPT plan's limits (check codex login, the Codex CLI version, and network)."
-      : "Quota unavailable: Sellbird couldn't read your Claude subscription's limits (check claude login and network).";
-    return html + '<p class="muted">' + escHtml(why) + ' Until it can, budgets count Sellbird\'s own calls.</p>';
+    return html + '<p class="muted">Inference runs on this computer. Usage limits count local calls; no subscription quota or external inference service is queried.</p>';
   }
   const labels = {five_hour: '5-hour window', seven_day: 'Weekly', primary: 'Primary window',
                   secondary: 'Secondary window', limit_reached: 'Usage limit reached'};
@@ -2010,12 +2002,11 @@ async function loadUsage() {
   const anyRows = (data.by_agent || []).length || (data.by_task || []).length;
   if (!anyRows) {
     tablesEl.innerHTML = emptyState(icon('usage'), 'No usage recorded yet',
-      'Once Sellbird starts making model calls (Claude or Codex), every one is logged here with exact calls and tokens by provider, agent and task.');
+      'Once Sellbird starts making local model calls, each is logged here with token counts by provider, agent and task.');
   } else {
     const providers = data.by_provider || [];
-    const showProviders = providers.length > 1 || (providers.length === 1 && providers[0].provider !== 'claude');
     tablesEl.innerHTML =
-      (showProviders ? table('By Provider (30 days)', providers, 'Provider') : '') +
+      (providers.length ? table('By Provider (30 days)', providers, 'Provider') : '') +
       table('By Agent (30 days)', data.by_agent, 'Agent') +
       table('By Task (30 days)', data.by_task, 'Task') +
       table('By Model (30 days)', data.by_model, 'Model');
@@ -4170,7 +4161,7 @@ async function loadSetup() {
 // agent, account, and everything Sellbird does. Wide: an index on the left.
 const SETUP_GROUPS = [
   ['su-start', 'Get started'], ['su-sending', 'Sending'], ['su-finding', 'Finding people'], ['su-inbound', 'Inbound'],
-  ['su-agent', 'Your agent'], ['su-account', 'Account'], ['su-suite', 'Everything Sellbird does'],
+  ['su-agent', 'Local AI'], ['su-account', 'Account'], ['su-suite', 'Everything Sellbird does'],
 ];
 function setupJump(id) {
   const el = document.getElementById(id);
@@ -4231,7 +4222,7 @@ function setupHtml(st, engine, mode, setup) {
       row('leads', 'Leads from your forms', 'Send your form\'s emails to an inbox Sellbird reads; each one becomes a lead', '', '') +
       row('mentionsetup', 'Brand mentions', 'What Sellbird watches for, and where it looks', '', '') +
       row('texting', 'Texting and consent', 'Your own Twilio number, who said yes to texts and calls, and who must never be contacted', '', '') + '</div>') +
-    sec('su-agent', 'Your agent', '<div class="w">' +
+    sec('su-agent', 'Local AI', '<div class="w">' +
       row('agent', 'Connect and permissions', 'Connect ' + escHtml(agentName()) + ', what it may do, everything it did, and the switch that cuts it off', '', '') + '</div>' +
       '<div class="cant"><p class="cant-h">What ' + escHtml(agentName()) + ' can\'t do</p>' +
       ['Approve or send an email, a reply or a text', 'Buy anything or start a paid search', 'Turn sending back on, or turn on autopilot',
@@ -5030,7 +5021,7 @@ async function limitsAutopilotOff() {
   loadLimits();
 }
 
-// ── Your agent: access, what it may do, what it did ──
+// ── Local AI configuration ──
 
 async function loadAgent() {
   const el = document.getElementById('agent-body');
@@ -5039,111 +5030,17 @@ async function loadAgent() {
   if (!d) { el.innerHTML = offlineState(); return; }
   if (d.error) { el.innerHTML = emptyState(icon('alert'), 'Couldn\'t read this', escHtml(d.error)); return; }
   el.innerHTML = agentHtml(d);
-  loadAgentConnect();
 }
 
 function agentHtml(d) {
-  const on = d.access !== 'off';
-  const r = (t, sub, tag, tone) => '<div class="row"><div class="grow"><p class="t">' + t + '</p>' + (sub ? '<p class="s">' + sub + '</p>' : '') + '</div>' +
-    (tag ? '<span class="tag ' + (tone || '') + '">' + tag + '</span>' : '') + '</div>';
-  const log = (d.requests || []).map(q => {
-    const ok = q.status >= 200 && q.status < 300;
-    const refused = q.status === 403;
-    return '<div class="row"><span class="time">' + relTime(q.created_at) + '</span><div class="grow"><p class="t">' + (q.what !== q.path ? escHtml(q.what) : 'Tried something that is yours alone') + '</p>' +
-      '<p class="s mono">' + escHtml(q.method) + ' ' + escHtml(q.path) + '</p></div>' +
-      '<span class="tag ' + (ok ? 'good' : refused ? 'bad' : 'wait') + '">' + (ok ? 'Done' : refused ? 'Refused' : 'Failed') + '</span></div>';
-  }).join('');
   return '<div class="secs">' +
-    '<section class="sec span"><div class="w"><div class="row"><div class="grow"><p class="t">' +
-      (on ? 'Your agent has access' : 'Your agent is cut off') + '</p><p class="s">' +
-      (on ? (d.last_seen ? 'Last call ' + relTime(d.last_seen) + '. ' : 'It has not called yet. ') + 'Cutting it off works at once and needs nothing from the agent.'
-          : 'Every call it makes is refused. Nothing else changes: Sellbird keeps running and your own access is the same.') + '</p></div>' +
-      (on ? '<button class="btn btn-danger btn-sm" onclick="setAgentAccess(\'off\')">Cut it off</button>'
-          : '<button class="btn btn-primary btn-sm" onclick="setAgentAccess(\'on\')">Let it back in</button>') +
-      '</div></div></section>' +
-    '<section class="sec"><h2>Its browser pane</h2><div class="w">' +
-      ((d.panes || []).length
-        ? (d.panes || []).map(x => r('Signed in in your agent\'s browser pane', 'Since ' + relTime(new Date(x.since * 1000).toISOString()) +
-            '. Signs itself out in ' + Math.max(1, Math.round(x.minutes_left / 60)) + ' hours.', 'Open', 'wait')).join('') +
-          '<div class="row"><div class="grow"><p class="s">Whoever drives that pane can click most of what you can, Approve included. It can never let your agent back in, resume sending, turn on autopilot, connect an agent or make links for more panes.</p></div>' +
-          '<button class="btn btn-secondary btn-sm" onclick="signOutPanes()">Sign panes out</button></div>'
-        : r('No pane is signed in', 'Your agent can open this dashboard in its own browser pane with a link that works once, for two minutes. ' +
-            'It never gets your key. Cutting it off signs every pane out.')) +
-      '</div></section>' +
-    '<section class="sec"><h2>Connect an agent</h2><div class="w" id="agent-connect">' +
-      '<div class="row"><div class="grow"><p class="s">Looking for agents on this computer...</p></div></div></div>' +
-      '<h2>What it may do</h2><div class="w">' +
-      r('Read', 'Today, people, companies, replies, the Outbox, campaigns, numbers, the calendar and the setup checklist.', d.reads + ' reads') +
-      (d.may_do || []).map(x => r(escHtml(x), '')).join('') + '</div></section>' +
-    '<section class="sec"><h2>What it can never do</h2><div class="w">' +
-      ['Approve or send an email or a text', 'Turn sending back on after a pause', 'Turn on autopilot',
-       'Confirm a signal or run a paid search', 'Record that someone agreed to texts or calls',
-       'Take anyone off the never-email or do-not-contact lists', 'Read or change a key, a password or a setting',
-       'Switch its own access back on'].map(x => r(x, '', 'Yours', 'good')).join('') +
-      '<p class="w-f">This is a fixed list in the code, not a setting. A new feature is yours alone until it is added to the agent\'s list.</p></div></section>' +
-    '<section class="sec span"><h2>What it did</h2><div class="w">' +
-      (log || '<div class="row"><div class="grow"><p class="t">Nothing yet</p><p class="s">Every call your agent makes shows up here, including the ones Sellbird refused.</p></div></div>') +
-      '<p class="w-f">The newest 100. What it asked for and how it ended; never the contents.</p></div></section></div>';
-}
-
-// Connect buttons: one row per agent found on this computer.
-let _connectNext = {};
-
-async function loadAgentConnect() {
-  const el = document.getElementById('agent-connect');
-  if (!el) return;
-  const d = await api('/api/agents/connect');
-  if (!d || d.error || !d.agents) {
-    el.innerHTML = '<div class="row"><div class="grow"><p class="t">Connect from a terminal</p><p class="s">' +
-      escHtml((d && (d.message || d.error)) || 'This page can\'t check your agents.') + ' Run <code>sellbird connect</code> instead.</p></div></div>';
-    return;
-  }
-  const verb = {connect: 'Connect', reconnect: 'Reconnect', remove: 'Remove'};
-  const tone = {connected: 'good', not_connected: '', elsewhere: 'wait', moved: 'wait', blocked: 'bad'};
-  const rows = d.agents.map(a => {
-    const sub = a.state === 'elsewhere' ? 'Uses the Sellbird in ' + escHtml(a.detail) + '. Reconnect points it at this one.'
-      : a.state === 'moved' ? 'Set up from another copy of Sellbird. Reconnect points it at this one.'
-      : a.state === 'blocked' ? escHtml(a.detail)
-      : a.state === 'connected' ? 'Ask it: "Open Sellbird" or "What needs me?"'
-      : 'Adds Sellbird to its settings. Nothing else in them changes.';
-    const nxt = _connectNext[a.agent];
-    return '<div class="row"><div class="grow"><p class="t">' + escHtml(a.name) + '</p><p class="s">' + sub + '</p>' +
-      '<span class="tag ' + (tone[a.state] || '') + '">' + escHtml(a.label) + '</span>' +
-      (nxt ? '<p class="s"><b>Next:</b> ' + escHtml(nxt) + '</p>' : '') + '</div>' +
-      (a.action ? '<button class="btn ' + (a.action === 'connect' || a.state === 'moved' ? 'btn-primary' : 'btn-secondary') + ' btn-sm" ' +
-        'onclick="connectAgent(\'' + escHtml(a.agent) + '\', \'' + a.action + '\', this, ' + (a.state === 'elsewhere' ? '1' : '0') + ')">' + verb[a.action] + '</button>' : '') + '</div>';
-  }).join('');
-  el.innerHTML = (rows || '<div class="row"><div class="grow"><p class="t">No agent found here</p><p class="s">Install Claude Code, Claude desktop or Codex, then come back.</p></div></div>') +
-    '<p class="w-f">Your agent gets its own key, never yours, and no key goes into its settings. A copy of each settings file is kept before it changes. ' +
-    'ChatGPT and claude.ai in a browser can\'t reach Sellbird on this computer: on a ChatGPT plan, use Codex.</p>';
-}
-
-async function connectAgent(agent, action, btn, otherFolder) {
-  // Another Sellbird folder is in use there: moving it to this one is a real choice.
-  if (otherFolder && !confirm('This agent uses another Sellbird folder now. Point it at this one instead? The other folder stays as it is.')) return;
-  if (btn) btn.disabled = true;
-  const res = await api('/api/agents/connect', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({agent, action})});
-  if (res && res.success) {
-    _connectNext[agent] = res.next || '';
-    showToast(action === 'remove' ? 'Removed. ' + (res.next || '') : 'Connected. ' + (res.next || ''), 'success');
-  } else {
-    showToast(failMsg(res, 'Could not change that agent.'), 'error');
-    if (btn) btn.disabled = false;
-  }
-  loadAgentConnect();
-}
-
-async function signOutPanes() {
-  const res = await api('/api/pane/sign-out', {method: 'POST'});
-  if (res && res.success) showToast('Signed out. A pane opened by your agent needs a new link now.', 'success');
-  loadAgent();
-}
-
-async function setAgentAccess(access) {
-  const res = await api('/api/agent/access', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({access})});
-  if (res && res.success) showToast(access === 'off' ? 'Your agent is cut off.' : 'Your agent has access again.', 'success');
-  else showToast(failMsg(res, 'Could not change that.'), 'error');
-  loadAgent();
+    '<section class="sec span"><div class="w"><p class="t">Inference runs locally through Ollama</p>' +
+    '<p class="s">Provider: ' + escHtml(d.provider || 'ollama') +
+    ' · Model: ' + escHtml(d.model || 'qwen3:4b') +
+    ' · Timeout: ' + escHtml(String(d.timeout_seconds || 120)) + ' seconds</p>' +
+    '<p class="w-f">External AI agent and hosted inference connections are disabled. ' +
+    'To disable Ollama cloud features as well, set <code>OLLAMA_NO_CLOUD=1</code> ' +
+    'in the Ollama server environment before starting it.</p></div></section></div>';
 }
 
 // ── One person: who they are, the deal, and everything that happened ──

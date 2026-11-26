@@ -16,8 +16,8 @@ test -e .env || cp .env.example .env
 # Run as your Linux user, never root. Set these again when rebuilding.
 export SELLBIRD_UID=$(id -u) SELLBIRD_GID=$(id -g)
 
-# Sign in to Claude on the host first; ~/.claude must already exist.
-# The image ships Claude only; Codex is not included.
+# Ollama must be running locally and configured not to use cloud models.
+# Set OLLAMA_NO_CLOUD=1 in Ollama's server environment to disable cloud features.
 docker compose build
 docker compose run --rm sellbird setup
 

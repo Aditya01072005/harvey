@@ -15,8 +15,8 @@ icp:          { industries, titles, company_size, geography, hiring_signals, geo
 channels:
   email:      { provider: gmail | microsoft | smtp | instantly, max_daily_sends, per_inbox_daily_cap,
                 require_approval, send_to_risky, min_write_score, max_bounce_rate, follow_ups, warmup, send_window, signature }
-usage:        { max_daily_claude_percent, heartbeat_interval_minutes, quiet_hours }
-brain:        { provider: claude | codex, model, reasoning_effort }   # optional; claude by default
+usage:        { max_daily_ai_percent, heartbeat_interval_minutes, quiet_hours }
+brain:        { provider: ollama, model, timeout_seconds }   # optional; qwen3:4b by default
 writer:       { humanizer, site_facts, require_tip }   # optional; humanizer true adds one editing pass per batch using ~/.claude/skills/humanizer/SKILL.md
               # site_facts (default true): the Writer sees what the free homepage signals found (no structured data,
               # a stale or very small site, AI crawlers blocked) so an email can name one concrete thing to change.
@@ -31,11 +31,16 @@ writer:       { humanizer, site_facts, require_tip }   # optional; humanizer tru
 
 `min_write_score` (0-100, default 0) is the lowest Scout fit score the writer
 drafts for: a prospect below it keeps its deliverable address but gets no
-sequence, so Claude calls and sends go to the best matches first.
+sequence, so local model calls and sends go to the best matches first.
 
 `follow_ups` (default true) set to `false` makes a campaign stage only its first email on Gmail, Microsoft and SMTP. Steps 2 and 3 are never prepared, so none can go out to someone who has not answered. A reply is still read, and the answer waits in the Outbox for you as usual. The Writer still drafts the whole sequence; the Sender just doesn't stage the later steps.
 
-`max_daily_claude_percent` caps whichever subscription `brain.provider` uses (the name predates Codex support).
+`usage.max_daily_ai_percent` limits local model calls against a 200-call daily
+budget. The only supported inference provider is Ollama; `brain.model` defaults
+to `qwen3:4b`, and `brain.timeout_seconds` defaults to 120. Sellbird contacts
+only `http://127.0.0.1:11434`; remote or cloud models and fallback providers
+are rejected. To disable Ollama cloud features, set `OLLAMA_NO_CLOUD=1` in
+the environment that launches the Ollama server.
 
 If `sellbird.local.yaml` exists it wins. It's gitignored, so a fork can carry real product configuration while the tracked `sellbird.yaml` stays a template — nobody publishes their positioning and pricing by accident.
 
@@ -47,9 +52,9 @@ sellbird dashboard             # web UI at 127.0.0.1:5555 (--url: print the unlo
 sellbird signals               # review/confirm what to prospect against
 sellbird discover              # find businesses; --providers / --estimate
 sellbird profile               # read discovered companies' sites (free)
-sellbird train <url>           # learn a product from its website (--provider codex --model gpt-5.5)
+sellbird train <url>           # learn a product from its website (local Ollama)
 sellbird status                # pipeline summary
-sellbird usage                 # active provider's quota + per-agent tokens
+sellbird usage                 # local model call counts and token usage
 sellbird outbox                # review queued email
 sellbird export                # deliverable prospects → CSV
 sellbird import people.csv     # bring your own list in; checks each address, emails nobody
@@ -63,8 +68,6 @@ sellbird suppressions [add|remove <value>]  # addresses and domains never emaile
 sellbird inboxes list|connect|test|pause|resume|cap|name|remove|use  # several sending inboxes
 sellbird tray                  # menu-bar (macOS) / tray (Windows) icon; --status prints the state
 sellbird autostart install|uninstall|status  # start the tray at login
-sellbird connect [claude|claude-desktop|codex]  # add Sellbird to your agents (all found, by default)
-sellbird mcp install [claude|claude-desktop|codex]  # the same for one agent
 sellbird warmup [domain]       # is the sending domain ready? (SPF/DKIM/DMARC, age, blocklists, warmup)
 sellbird trulyinbox connect    # connect TrulyInbox so Sellbird reads the mailbox's warmup
 sellbird retry-writes          # retry prospects the Writer gave up on
@@ -140,26 +143,9 @@ Windows. It only ever touches its own entry, and refuses if something else is
 at that path. Linux has no tray: run `sellbird dashboard` and `sellbird run`
 as services instead.
 
-## Your coding agent (MCP)
+## External AI agents
 
-`sellbird connect` adds Sellbird to every agent it finds here: Claude Code,
-Claude desktop and Codex, on one yes (`sellbird connect --remove` takes it out).
-`sellbird mcp install` does one agent: Claude Code by default,
-`sellbird mcp install claude-desktop` or `codex` for the others. Both show the exact change to your agent's config first and applies it
-only on a yes, touches only its own entry, and refuses if a Sellbird entry it
-didn't write is already there. `--print` shows the entry to add by hand to any
-other MCP client; `sellbird mcp uninstall` takes it out again.
-
-Your agent then talks to the running dashboard (`sellbird dashboard`) with its
-own token, `data/agent-token`, never yours. With it the agent can read
-everything Sellbird knows (Today, campaigns, prospects, companies,
-conversations, the Outbox, signals, usage, setup), estimate what a discovery
-run would cost, and pause sending. It can't approve or send email, resume
-sending, confirm signals, start discovery, change settings or keys, or delete
-anything: the dashboard answers 403 to the agent's token for every route that
-isn't on its short allowlist (`sellbird/agent_policy.py`).
-
-It can also open the dashboard in its app's browser pane, signed in, with a
-one-use link (`dashboard_open`), and show cards in the chat. See
-[Sellbird inside your agent app](agent-app.md).
+External AI agent connections and MCP access are disabled. `sellbird connect`
+and `sellbird mcp` are not supported commands. Sellbird's own sales agents
+continue to run locally through Ollama.
 

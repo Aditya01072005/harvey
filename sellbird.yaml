@@ -1,3 +1,8 @@
+brain:
+  provider: "ollama"
+  model: "qwen3:4b"
+  timeout_seconds: 120
+
 persona:
   name: "Alex"
   company: "Your Company"
@@ -102,7 +107,7 @@ channels:
     max_daily_messages: 10
 
 usage:
-  max_daily_claude_percent: 80
+  max_daily_ai_percent: 80
   heartbeat_interval_minutes: 15
   quiet_hours:
     start: "22:00"

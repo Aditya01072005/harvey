@@ -15,7 +15,8 @@ import yaml
 from sellbird.textio import read_user_text
 from dotenv import load_dotenv
 from pydantic import (
-    BaseModel, Field, PrivateAttr, TypeAdapter, ValidationError, field_validator, model_validator,
+    AliasChoices, BaseModel, Field, PrivateAttr, TypeAdapter, ValidationError,
+    field_validator, model_validator,
 )
 
 from sellbird.paths import PROJECT_ROOT
@@ -272,7 +273,7 @@ class EmailChannelConfig(BaseModel):
     send_to_risky: bool = False
     # Don't write for prospects scored below this (0-100, Scout's fit
     # score). 0, the default, writes for everyone with a deliverable
-    # address, as before. Raising it keeps Claude calls (and sends) for the
+    # address, as before. Raising it keeps local model calls (and sends) for the
     # prospects that match the ICP best.
     min_write_score: int = 0
     # Native providers queue mail for approval. Instantly cannot use that
@@ -677,15 +678,18 @@ class QuietHoursConfig(BaseModel):
 
 
 class UsageConfig(BaseModel):
-    max_daily_claude_percent: float = 80.0
+    max_daily_ai_percent: float = Field(
+        default=80.0,
+        validation_alias=AliasChoices("max_daily_ai_percent", "max_daily_claude_percent"),
+    )
     heartbeat_interval_minutes: int = 15
     quiet_hours: QuietHoursConfig = QuietHoursConfig()
 
-    @field_validator("max_daily_claude_percent")
+    @field_validator("max_daily_ai_percent")
     @classmethod
     def _valid_percent(cls, v: float) -> float:
         if not 0 < v <= 100:
-            raise ValueError("max_daily_claude_percent must be between 0 and 100")
+            raise ValueError("max_daily_ai_percent must be between 0 and 100")
         return v
 
     @field_validator("heartbeat_interval_minutes")
@@ -696,8 +700,7 @@ class UsageConfig(BaseModel):
         return v
 
 
-BRAIN_PROVIDERS = ("claude", "codex")
-CODEX_REASONING_EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
+BRAIN_PROVIDERS = ("ollama",)
 
 # Model names are passed to a CLI, so they must look like a model name and
 # never like a flag ("-x") or anything a shell would treat specially.
@@ -705,22 +708,16 @@ _MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,127}$")
 
 
 class BrainConfig(BaseModel):
-    """Which subscription Sellbird thinks with.
+    """Local Ollama inference settings."""
 
-    ``claude`` (default) runs Claude Code headless on your Claude plan.
-    ``codex`` runs Codex on your ChatGPT plan. There is never an automatic
-    fallback between them, and an explicit ``model`` only affects Sellbird —
-    your own Claude Code / Codex settings are never read or changed.
-    """
-
-    provider: str = "claude"
-    model: str = ""  # empty = the provider's own default
-    reasoning_effort: str = ""  # codex only; empty = model default
+    provider: str = "ollama"
+    model: str = "qwen3:4b"
+    timeout_seconds: float = 120.0
 
     @field_validator("provider", mode="before")
     @classmethod
     def _valid_provider(cls, v) -> str:
-        v = str(v or "claude").strip().lower()
+        v = str(v or "ollama").strip().lower()
         if v not in BRAIN_PROVIDERS:
             raise ValueError(
                 f"'{v}' is not a supported brain provider. "
@@ -731,20 +728,14 @@ class BrainConfig(BaseModel):
     @field_validator("model", mode="before")
     @classmethod
     def _valid_model(cls, v) -> str:
-        v = str(v or "").strip()
-        if v and not _MODEL_NAME_RE.match(v):
-            raise ValueError(f"'{v}' is not a valid model name.")
-        return v
+        from sellbird.ollama_runtime import validate_local_model
+        return validate_local_model(v)
 
-    @field_validator("reasoning_effort", mode="before")
+    @field_validator("timeout_seconds")
     @classmethod
-    def _valid_effort(cls, v) -> str:
-        v = str(v or "").strip().lower()
-        if v and v not in CODEX_REASONING_EFFORTS:
-            raise ValueError(
-                f"'{v}' is not a valid reasoning effort. "
-                f"Use one of: {', '.join(CODEX_REASONING_EFFORTS)}."
-            )
+    def _valid_timeout(cls, v: float) -> float:
+        if not 0 < v <= 3600:
+            raise ValueError("timeout_seconds must be greater than 0 and at most 3600")
         return v
 
 
@@ -1040,7 +1031,7 @@ def load_brain_config(config_path: str | None = None) -> BrainConfig:
 
     Training runs before a product is configured (the template sellbird.yaml
     still has placeholder values), but it must still think with the
-    provider the user chose. A missing file or section means the Claude
+    provider the user chose. A missing file or section means the Ollama
     default; an invalid section raises rather than silently switching
     providers.
     """

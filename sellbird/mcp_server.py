@@ -601,6 +601,5 @@ def build_server(client_factory: Callable[[], CoreClient] = default_client, *,
 
 
 def run_stdio() -> None:
-    # stdout carries the protocol; logs go to stderr.
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr, force=True)
-    build_server().run("stdio")
+    logging.error("External AI agent integrations are disabled.")

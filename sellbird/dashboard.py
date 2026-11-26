@@ -46,7 +46,6 @@ CONFIG_FILE = PROJECT_ROOT / "sellbird.yaml"
 PID_FILE = PROJECT_ROOT / "data" / "sellbird.pid"
 LOG_FILE = PROJECT_ROOT / "data" / "sellbird.log"
 TOKEN_FILE = PROJECT_ROOT / "data" / "dashboard-token"
-AGENT_TOKEN_FILE = PROJECT_ROOT / "data" / "agent-token"
 
 
 def _resolve_config_file() -> Path:
@@ -64,8 +63,6 @@ def _resolve_config_file() -> Path:
 # route except the static shell needs the token (see dashboard_auth).
 app = FastAPI(title="Sellbird Dashboard", docs_url=None, redoc_url=None, openapi_url=None)
 token_store = auth.TokenStore(TOKEN_FILE)
-agent_token_store = auth.TokenStore(AGENT_TOKEN_FILE)
-# Sign-in codes for the agent's browser pane, and the sessions they open.
 pane_sessions = auth.PaneSessions()
 AGENT_ACCESS_KEY = "agent_access"   # 'off' cuts the agent off; anything else is on
 
@@ -76,15 +73,8 @@ async def _agent_is_off() -> bool:
     return (await _state().get_setting(AGENT_ACCESS_KEY) or "") == "off"
 
 
-async def _record_agent_request(method: str, path: str, status: int) -> None:
-    state = _state()
-    await state.init_db()
-    await state.log_agent_request(method, path, status)
-
-
-# Innermost first: the guard (added next) sets the principal before this runs.
-app.add_middleware(agent_policy.AgentPolicy, is_off=_agent_is_off, record=_record_agent_request)
-app.add_middleware(auth.DashboardGuard, store=token_store, agent_store=agent_token_store, panes=pane_sessions)
+# No agent token or pane token is accepted by the application.
+app.add_middleware(auth.DashboardGuard, store=token_store)
 
 
 class home_middleware:
@@ -1129,12 +1119,7 @@ async def start_sellbird():
     # Ensure data dir exists
     (PROJECT_ROOT / "data").mkdir(parents=True, exist_ok=True)
 
-    # The native Claude CLI installer puts claude in ~/.local/bin without
-    # always adding it to PATH; the heartbeat can't think without it.
     env = os.environ.copy()
-    local_bin = Path.home() / ".local" / "bin"
-    if not shutil.which("claude") and local_bin.is_dir():
-        env["PATH"] = str(local_bin) + os.pathsep + env.get("PATH", "")
 
     try:
         log_handle = open(LOG_FILE, "a", encoding="utf-8")
@@ -1292,11 +1277,10 @@ async def get_stats():
         # get_usage_today use date.today()); SQLite's date('now') is UTC and
         # can select a different day's counts on either side of UTC midnight.
         usage = await query_db(
-            "SELECT claude_calls, codex_calls FROM usage_log WHERE date = ?",
+            "SELECT ollama_calls FROM usage_log WHERE date = ?",
             (date.today().isoformat(),),
         )
-        usage_today = (usage[0]["claude_calls"] or 0) if usage else 0
-        codex_today = (usage[0]["codex_calls"] or 0) if usage else 0
+        ollama_today = (usage[0]["ollama_calls"] or 0) if usage else 0
 
         return {
             "prospects": {"total": prospect_total, "by_status": prospect_map},
@@ -1304,8 +1288,7 @@ async def get_stats():
             "conversations": {"total": sum(convo_map.values()), "by_status": convo_map},
             "pipeline": pipeline,
             "actions_total": action_count,
-            "claude_calls_today": usage_today,
-            "codex_calls_today": codex_today,
+            "ollama_calls_today": ollama_today,
             "brain_provider": _active_provider(),
             "brain_status": await _brain_status(),
         }
@@ -1321,9 +1304,6 @@ _USAGE_SUM = (
     "COALESCE(SUM(cache_creation_tokens), 0) AS cache_creation_tokens, "
     "ROUND(COALESCE(SUM(cost_usd), 0), 4) AS cost_usd"
 )
-
-_quota_clients: dict = {}
-
 
 def _active_brain():
     """The brain config sellbird.yaml selects (None if unreadable)."""
@@ -1349,26 +1329,9 @@ def _active_provider() -> str:
     return brain.provider if brain else ""
 
 
-def _quota_client_for(provider: str, model: str = ""):
-    """One cached quota reader per provider (and Codex model). Each reads
-    only its own subscription, so a Claude gauge is never shown as Codex or
-    vice versa, and Codex shows the bucket metering the configured model."""
-    key = (provider, model if provider == "codex" else "")
-    if key not in _quota_clients:
-        if provider == "codex":
-            from sellbird.codex import CodexClient, CodexQuotaClient
-            _quota_clients[key] = CodexQuotaClient(CodexClient(model=model))
-        elif provider == "claude":
-            from sellbird.integrations.quota import QuotaClient
-            _quota_clients[key] = QuotaClient()
-        else:
-            return None
-    return _quota_clients[key]
-
-
 @app.get("/api/usage")
 async def get_usage():
-    """Token/cost accounting + live subscription quota for the Usage tab."""
+    """Local Ollama usage accounting for the Usage tab."""
 
     totals = {}
     for label, where in (
@@ -1376,13 +1339,14 @@ async def get_usage():
         ("week", "created_at >= datetime('now', '-7 days')"),
         ("month", "created_at >= datetime('now', '-30 days')"),
     ):
-        rows = await query_db(f"SELECT {_USAGE_SUM} FROM usage_events WHERE {where}")
+        rows = await query_db(
+            f"SELECT {_USAGE_SUM} FROM usage_events WHERE provider = 'ollama' AND {where}")
         totals[label] = rows[0] if rows else {}
 
     def grouped(expr, alias):
         return (
             f"SELECT {expr} AS {alias}, {_USAGE_SUM} FROM usage_events "
-            f"WHERE created_at >= datetime('now', '-30 days') "
+            f"WHERE provider = 'ollama' AND created_at >= datetime('now', '-30 days') "
             f"GROUP BY {alias} ORDER BY output_tokens DESC LIMIT 25"
         )
 
@@ -1392,27 +1356,17 @@ async def get_usage():
     by_provider = await query_db(grouped("provider", "provider"))
     by_day = await query_db(
         f"SELECT date(created_at) AS day, {_USAGE_SUM} FROM usage_events "
-        f"WHERE created_at >= datetime('now', '-30 days') "
+        f"WHERE provider = 'ollama' AND created_at >= datetime('now', '-30 days') "
         f"GROUP BY day ORDER BY day ASC"
     )
 
     brain = _active_brain()
     provider = brain.provider if brain else ""
-    quota = None
-    try:
-        client = _quota_client_for(provider, brain.model if brain else "")
-        if client is not None:
-            quota = await client.get_utilization()
-    except Exception as e:
-        logger.debug("Quota lookup failed: %s", e)
-
     return {
         "provider": provider,
-        "quota": quota,
-        # Whose quota this is, even when it couldn't be read, so the UI shows
-        # "unavailable" for the active provider instead of hiding the gauge.
+        "quota": None,
         "quota_provider": provider,
-        "quota_status": ("available" if quota else "unavailable") if provider else "",
+        "quota_status": "local" if provider == "ollama" else "",
         "by_provider": by_provider,
         "totals": totals,
         "by_day": by_day,
@@ -2104,38 +2058,26 @@ def _csv_safe(value) -> str:
 
 @app.get("/api/agent")
 async def get_agent():
-    """Whether your coding agent may reach Sellbird, what it is allowed to
-    do, and every call it has made (method, path and outcome; never a body)."""
-    state = _state()
-    await state.init_db()
-    requests_ = await state.get_agent_requests(limit=100)
-    reads = sorted({p for m, p in agent_policy.AGENT_ROUTES if m == "GET"})
-    writes = sorted({p for m, p in agent_policy.AGENT_ROUTES if m != "GET"})
+    """Local inference settings; external agent access is not supported."""
+    from sellbird.config import load_config
+    config = load_config(str(_resolve_config_file()))
     return {
-        "access": "off" if await _agent_is_off() else "on",
-        "panes": pane_sessions.sessions(),
-        "has_token": agent_token_store.peek() is not None,
-        "last_seen": requests_[0]["created_at"] if requests_ else "",
-        "reads": len(reads), "may_do": [agent_policy.describe_route(p) for p in writes],
-        "requests": [dict(r, what=agent_policy.describe(r["path"])) for r in requests_],
+        "provider": config.brain.provider,
+        "model": config.brain.model,
+        "timeout_seconds": config.brain.timeout_seconds,
+        "external_agent_access": False,
     }
 
 
-# Sellbird's own workers. Their work is the agent's (the brain thinks for
-# each); "user" and "dashboard" are the person; "agent" is the MCP agent.
+# Sellbird's own workers.
 _ENGINE_WORKERS = {"scout", "writer", "sender", "handler", "analyst", "discover", "profile",
                    "sellbird", "trainer"}
 _YOU = {"user", "dashboard"}
 
 
 def _agent_name() -> str:
-    """The thinking agent's name, from the brain Sellbird is set to use."""
-    from sellbird.config import load_config
-    try:
-        cfg = load_config(str(_resolve_config_file()))
-        return {"claude": "Claude", "codex": "Codex"}.get(cfg.brain.provider, "Your agent")
-    except Exception:
-        return "Your agent"
+    """The local model used by Sellbird's workers."""
+    return "Sellbird (local Ollama)"
 
 
 def _parse_ts(value) -> datetime | None:
@@ -2147,10 +2089,7 @@ def _parse_ts(value) -> datetime | None:
 
 @app.get("/api/agent/report")
 async def agent_report(limit: int = 12):
-    """What the agent did and where things stand, for the answer line, the
-    agent chip and the "What it did" log. Every line comes from a record:
-    the actions log (who wrote it decides "agent" or "you") and the calls
-    the agent made through its own key."""
+    """Local engine status and recent sales activity for the dashboard."""
     state = _state()
     await state.init_db()
     limit = max(1, min(int(limit), 100))
@@ -2179,15 +2118,6 @@ async def agent_report(limit: int = 12):
         log.append({"at": a["created_at"], "who": who, "by": a["agent"],
                     "action_type": a["action_type"], "details": details, "via": "sellbird"
                     if a["agent"] in _ENGINE_WORKERS else ("key" if a["agent"] == "agent" else "")})
-    # A call the agent made that its route also logged is one thing, not two.
-    logged = [_parse_ts(x["at"]) for x in log if x["by"] == "agent"]
-    for r in await state.get_agent_requests(limit=limit * 3):
-        at = _parse_ts(r["created_at"])
-        if at and any(t and abs((t - at).total_seconds()) <= 5 for t in logged):
-            continue
-        if r["method"] != "GET" and 200 <= int(r["status"] or 0) < 300:
-            log.append({"at": r["created_at"], "who": "agent", "by": "agent", "via": "key",
-                        "action_type": "agent_call", "details": {"what": agent_policy.describe(r["path"])}})
     log.sort(key=lambda x: str(x["at"]), reverse=True)
     # The same thing done several times in a row reads as one line.
     merged = []
@@ -2198,38 +2128,15 @@ async def agent_report(limit: int = 12):
             prev["times"] = prev.get("times", 1) + 1
             continue
         merged.append(item)
-    requests_ = await state.get_agent_requests(limit=1)
-    last_seen = requests_[0]["created_at"] if requests_ else ""
     running = _check_sellbird_pid() is not None
-    recent = bool(last_seen) and str(last_seen) >= (
-        datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
-    off = await _agent_is_off()
+    status = json.loads(await state.get_setting("brain_status") or "{}")
+    paused = status.get("status") == "paused"
     return {
         "name": _agent_name(),
-        "chip": "off" if off else ("working" if running else ("connected" if recent else "not_connected")),
-        "engine_running": running, "last_seen": last_seen,
+        "chip": "off" if paused else ("working" if running else "not_connected"),
+        "engine_running": running, "last_seen": "",
         "day": day, "log": merged[:limit],
     }
-
-
-@app.post("/api/agent/access")
-async def set_agent_access(request: Request):
-    """Cut the agent off, or let it back in: {"access": "off"} or {"access": "on"}.
-    Off answers every agent request with 403 from this moment."""
-    body = await _json_body(request)
-    access = str(body.get("access") or "").strip().lower()
-    if access not in ("on", "off"):
-        return _refuse('access must be "on" or "off".', 400)
-    # Off works from anywhere; letting the agent back in is yours alone.
-    refused = _yours_alone(request) if access == "on" else None
-    if refused:
-        return refused
-    state = _state()
-    await state.init_db()
-    await state.set_setting(AGENT_ACCESS_KEY, "off" if access == "off" else "")
-    signed_out = pane_sessions.sign_out_all() if access == "off" else 0
-    await state.log_action("agent_access_" + access, "dashboard", {"panes_signed_out": signed_out})
-    return {"success": True, "access": access, "panes_signed_out": signed_out}
 
 
 # ── Connect buttons: put Sellbird into the agents on this machine ──
@@ -2246,62 +2153,16 @@ def _yours_alone(request: Request):
     return None
 
 
-@app.get("/api/agents/connect")
-async def agents_connect_list(request: Request):
-    """The agents found on this machine and whether Sellbird is in each."""
-    refused = _yours_alone(request)
-    if refused:
-        return refused
-    from sellbird import connect
-    try:
-        rows = await asyncio.to_thread(connect.agent_states)
-    except NotOnHosted as e:
-        return _refuse(e.payload["message"], 400)
-    return {"agents": rows, "folder": str(PROJECT_ROOT)}
-
-
-@app.post("/api/agents/connect")
-async def agents_connect_apply(request: Request):
-    """Connect, Reconnect or Remove one agent: {"agent": "claude-desktop",
-    "action": "connect"}. The same safe write as `sellbird connect`."""
-    refused = _yours_alone(request)
-    if refused:
-        return refused
-    body = await _json_body(request)
-    from sellbird import connect
-    try:
-        require_self_hosted("mcp_install")
-    except NotOnHosted as e:
-        return _refuse(e.payload["message"], 400)
-    result = await asyncio.to_thread(connect.apply_one, str(body.get("agent") or ""),
-                                     str(body.get("action") or ""))
-    state = _state()
-    await state.init_db()
-    await state.log_action("agent_connect", "user", {"agent": str(body.get("agent") or ""),
-                                                      "action": str(body.get("action") or ""),
-                                                      "ok": bool(result.get("success"))})
-    return result if result.get("success") else JSONResponse(result, status_code=400)
-
-
 # ── The agent's browser pane (sellbird.dashboard_auth.PaneSessions) ──
 
 
 @app.post("/api/pane/code")
 async def pane_code(request: Request):
-    """A sign-in code for the agent's browser pane: one use, two minutes.
-    The agent puts it in the link's #fragment; the page swaps it for a pane
-    session. The dashboard token itself never leaves this machine's file."""
-    # A pane can't make links for more panes: its own session would never end.
-    if getattr(request.state, "principal", "") == "pane":
-        return _refuse("A browser pane can't make sign-in links. Ask your agent, "
-                       "or use your own dashboard link.", 403)
-    code = pane_sessions.mint()
-    if code is None:
-        return _refuse("Too many sign-in links are open. Wait two minutes and try again.", 429)
-    state = _state()
-    await state.init_db()
-    await state.log_action("pane_link_made", "agent" if _who(request) == "agent" else "user", {})
-    return {"success": True, "code": code, "expires_in": auth.CODE_SECONDS}
+    """Retained as an explicit refusal for old clients."""
+    return JSONResponse(
+        {"error": "local_only", "message": "External AI agent panes are disabled."},
+        status_code=410,
+    )
 
 
 # ── "Go to": a card in the agent's chat turns the open dashboard tab ──

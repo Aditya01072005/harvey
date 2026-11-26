@@ -1,30 +1,19 @@
 # How Sellbird works
 
-## Why the subscription thing matters
+## Local inference
 
-Every other autonomous sales agent bills you per token. That is the whole reason they cost what they cost: an agent that thinks in a loop, all day, is an agent that burns API credits in a loop, all day. Vendors solve this by thinking less — shorter prompts, cheaper models, fewer passes.
+Sellbird sends model prompts only to Ollama at `http://127.0.0.1:11434`.
+The default model is `qwen3:4b`; pull it locally with `ollama pull qwen3:4b`.
+The runtime does not use environment proxies, follow redirects, call a cloud
+provider, or fall back to another model. Start Ollama and make sure the
+configured model is installed before running Sellbird.
 
-Sellbird uses the subscription-backed CLI for the provider you choose: `claude` for Claude Code, or an isolated `codex app-server` for Codex. Both return text with model tools disabled. Sellbird handles the prospecting and mail operations itself.
+The local model budget is a call-count cap (`usage.max_daily_ai_percent` of
+200 calls per day). Ollama's prompt and response token counts, duration, model,
+agent and task are recorded locally; prompts are not written to the usage log.
 
-Claude calls run with none of your own Claude Code setup: no `CLAUDE.md` (yours, the project's or any parent folder's), no hooks, skills, plugins, MCP servers or settings files, no tools, in an empty temporary folder, and nothing saved to your Claude transcripts. Your login (subscription or `claude setup-token`) and any admin-managed policy still apply. This needs a Claude CLI with `--safe-mode`; with an older one Sellbird pauses instead of sending prompts unisolated and says to run `claude update`. To check this offline against your installed CLI, with no credentials or network: `SELLBIRD_CLAUDE_CLI_TESTS=1 pytest tests/test_claude_cli_isolation.py`.
-
-Your selected subscription covers model calls, subject to its usage limits. That lets Sellbird use its skills library for personalization and reply handling without a separate model API bill.
-
-**What this costs you:**
-
-| | |
-|---|---|
-| Claude Pro/Max or a ChatGPT plan with Codex access | your existing subscription |
-| Finding businesses | **$0** on the default source, or ~$0.37 per 1,000 on the cheapest paid one |
-| Reading their websites | **$0** — three HTTP requests each, no model call |
-| Writing and sending | your subscription + a mailbox (~$7/mo Google Workspace) |
-| Prospecting tools | **none.** No Apollo, no ZoomInfo, no Clearbit, no Clay. |
-
-For comparison, the tools Sellbird replaces start at $250–500/month — and they are weakest precisely where Sellbird is strongest: small local businesses with 5–50 people, where single-provider contact coverage caps out around 30% and micro-businesses are frequently absent entirely.
-
-**Sellbird also budgets itself.** It reads the active provider's subscription quota and throttles to leave headroom for your own Claude or Codex work. Set `max_daily_claude_percent: 80` for either provider—the setting's name predates Codex support. If quota cannot be read, Sellbird reports it as unavailable and falls back to its daily call budget.
-
-Sellbird runs locally with your own login. Check the terms and usage limits of the provider you choose.
+Business discovery, email providers and other integrations are separate from
+inference. This change does not enable them or change their configuration.
 
 ---
 
@@ -53,9 +42,8 @@ Profiling and outbox draining ride along on **every** cycle regardless, because 
 ```
 sellbird/
 ├── main.py              # heartbeat loop
-├── brain.py             # Claude/Codex provider selection + skills + usage
-├── claude_runtime.py    # Isolated Claude CLI calls (safe mode, no tools, clean dir)
-├── codex.py             # Isolated Codex subscription runtime
+├── brain.py             # Ollama transport + skills + usage
+├── ollama_runtime.py    # Local-only Ollama HTTP inference
 ├── state.py             # SQLite schema, migrations, observations, cohorts
 ├── signals.py           # the 23-signal catalog Sellbird proposes
 ├── pipeline.py          # DISCOVER → PROFILE chaining
@@ -82,7 +70,7 @@ tests/                   # 242 tests
 
 **You decide what a good prospect is.** Sellbird proposes signals; you confirm them. A prospect list you can't explain is a prospect list you shouldn't send to.
 
-**If it can be gotten deterministically, don't use a model.** Rank position, tech detection, junk filtering, the priority decision, the pre-send gate — all plain code. Claude or Codex is reserved for the parts that need judgment. That's why this runs on a subscription at all.
+**If it can be gotten deterministically, don't use a model.** Rank position, tech detection, junk filtering, the priority decision, the pre-send gate — all plain code. Local Ollama inference is reserved for the parts that need judgment.
 
 **A failure is an observation, not silence.** "No team page found" is a finding. "Overpass is throttling" is a finding. Silent failures look exactly like clean results, which is how a broken run gets mistaken for an empty market.
 

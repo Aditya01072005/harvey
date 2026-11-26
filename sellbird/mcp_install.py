@@ -712,46 +712,9 @@ def run_command(action: str, client: str | None, *, print_only: bool = False,
                 runner=subprocess.run, isatty: Callable[[], bool] | None = None,
                 ask: Callable[[str], str] = input, out: Callable[[str], None] = print,
                 now: datetime | None = None) -> int:
-    """`sellbird mcp install|uninstall [claude|codex]`. Returns the exit code.
-
-    With no client only Claude Code is touched; Codex needs `codex` spelled
-    out, and gets a one-line hint when it's installed.
-    """
-    try:
-        require_self_hosted("mcp_install")  # a server has no coding agent to add
-    except NotOnHosted as e:
-        out(e.payload["message"])
-        return 1
-    if print_only:
-        out(print_config())
-        return 0
-    home = Path.home() if home is None else Path(home)
-    env = os.environ if env is None else env
-    isatty = isatty or sys.stdin.isatty
-    target = (client or "claude").replace("-", "_")
-    if target == "claude":
-        plan = plan_claude if action == "install" else plan_uninstall_claude
-        change = plan(home=home, which=which, runner=runner)
-    elif target == "claude_desktop":
-        plan = plan_claude_desktop if action == "install" else plan_uninstall_claude_desktop
-        change = plan(env=env, home=home)
-    else:
-        plan = plan_codex if action == "install" else plan_uninstall_codex
-        change = plan(env=env, home=home)
-
-    if client is None and _codex_detected(which, env, home):
-        verb = "add Sellbird to it too" if action == "install" else \
-            "remove Sellbird from it too"
-        hint = (f"Codex found. To {verb}, run: sellbird mcp {action} codex "
-                "(or sellbird connect for every agent here)")
-    else:
-        hint = ""
-
-    code = _show_and_apply(change, yes=yes, isatty=isatty, ask=ask, out=out,
-                           runner=runner, now=now or datetime.now())
-    if hint:
-        out(hint)
-    return code
+    """Reject the retired external-agent connection command."""
+    out("External AI agent integrations are disabled.")
+    return 1
 
 
 def _show_and_apply(change: PlannedChange, *, yes, isatty, ask, out, runner, now) -> int:

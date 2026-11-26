@@ -1,6 +1,4 @@
-"""A server running Sellbird for others plugs its own model calls in through
-``Brain(transport=...)``, and a home with no prompts folder still gets the
-shipped prompts and skills."""
+"""Test-only transport injection and prompt loading."""
 
 import asyncio
 from pathlib import Path
@@ -20,6 +18,17 @@ class Transport:
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
+
+
+@pytest.fixture(autouse=True)
+def allow_test_transport(monkeypatch):
+    monkeypatch.setenv("SELLBIRD_TEST_TRANSPORT", "1")
+
+
+def test_custom_transport_is_disabled_outside_test_mode(monkeypatch):
+    monkeypatch.delenv("SELLBIRD_TEST_TRANSPORT", raising=False)
+    with pytest.raises(ValueError, match="only in test mode"):
+        Brain(state=None, transport=Transport())
 
 
 @pytest.mark.asyncio

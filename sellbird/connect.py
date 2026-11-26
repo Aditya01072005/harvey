@@ -46,15 +46,8 @@ AFTER = {
 
 def detect(*, home: Path, env: Mapping[str, str], which=shutil.which,
            platform: str = sys.platform) -> list[str]:
-    """Which agents are on this machine, in the order they're shown."""
-    found = []
-    if which("claude") or (Path(home) / ".claude.json").exists():
-        found.append("claude")
-    if mi.desktop_detected(env=env, home=home, platform=platform):
-        found.append("claude_desktop")
-    if mi._codex_detected(which, env, home):
-        found.append("codex")
-    return found
+    """External AI agent integrations are disabled."""
+    return []
 
 
 def plan(target: str, remove: bool, *, home: Path, env: Mapping[str, str],
@@ -110,96 +103,9 @@ def run_command(target: str | None = None, *, remove: bool = False, yes: bool = 
                 isatty: Callable[[], bool] | None = None,
                 ask: Callable[[str], str] = input, out: Callable[[str], None] = print,
                 now: datetime | None = None) -> int:
-    """`sellbird connect [claude|claude-desktop|codex] [--remove] [--yes]`.
-
-    0: everything asked for is in place (or nothing needed doing).
-    1: something was refused or failed, or the person said no.
-    2: changes are waiting and there's no terminal to ask in (use --yes).
-    """
-    try:
-        require_self_hosted("mcp_install")  # a server has no agent to connect
-    except NotOnHosted as e:
-        out(e.payload["message"])
-        return 1
-    home = Path.home() if home is None else Path(home)
-    env = os.environ if env is None else env
-    isatty = isatty or sys.stdin.isatty
-    now = now or datetime.now()
-
-    if target:
-        targets = [target.replace("-", "_")]
-    else:
-        targets = detect(home=home, env=env, which=which, platform=platform)
-        if not targets:
-            out(NONE_FOUND)
-            return 1
-
-    changes = [plan(t, remove, home=home, env=env, which=which, runner=runner,
-                    platform=platform) for t in targets]
-    if remove and not target:
-        # Removing from every agent takes out only the entries for this
-        # Sellbird: another install's entry stays unless that agent is named.
-        changes = [_keep_other_install(c) for c in changes]
-    todo = [c for c in changes if c.action not in ("none", "refuse")]
-
-    verb = "Remove Sellbird from" if remove else "Connect Sellbird to"
-    names = ", ".join(mi.CLIENT_NAMES[c.client] for c in changes)
-    out(f"{verb}: {names}")
-    if not remove:
-        out(f"Sellbird's folder: {PROJECT_ROOT} (passed as {HOME_ENV}; no key or token "
-            "goes into any config).")
-    for c in changes:
-        name = mi.CLIENT_NAMES[c.client]
-        out("")
-        if c.action == "refuse":
-            out(f"{name}: skipped. {c.reason}")
-        elif c.action == "none":
-            out(f"{name}: {c.reason or 'already connected.'}")
-        else:
-            where = "this will run" if c.action == "cli" else str(c.path)
-            out(f"{name}: {where}")
-            elsewhere = other_home(c)
-            if elsewhere:
-                out(f"Note: {name} uses a Sellbird with another folder ({elsewhere}). "
-                    "This points it at this one instead.")
-            out(c.preview)
-
-    failed = any(c.action == "refuse" for c in changes)
-    if not todo:
-        if not remove and not failed:
-            out("")
-            out("Everything here is connected already.")
-        return 1 if failed else 0
-
-    out("")
-    if not yes:
-        if not isatty():
-            out(mi.NOT_TTY)
-            return 2
-        question = ("Remove these? [y/N] " if remove else
-                    ("Add Sellbird to these? [y/N] " if len(todo) > 1 else
-                     f"Add Sellbird to {mi.CLIENT_NAMES[todo[0].client]}? [y/N] "))
-        if ask(question).strip().lower() not in ("y", "yes"):
-            out("Nothing was changed.")
-            return 1
-
-    done = []
-    for c in todo:
-        try:
-            out(mi.apply_change(c, runner=runner, now=now))
-            done.append(c.client)
-        except mi.InstallError as e:
-            out(f"{mi.CLIENT_NAMES[c.client]}: {e}")
-            failed = True
-
-    if done and not remove:
-        out("")
-        out("Next:")
-        for client in done:
-            out(f"  {AFTER[client]}")
-        out(f"  {CHATGPT_NOTE}")
-        out("  To take it out again: sellbird connect --remove")
-    return 1 if failed else 0
+    """Reject the retired external-agent connection command."""
+    out("External AI agent integrations are disabled.")
+    return 1
 
 
 def offer(*, out: Callable[[str], None] = print, **kwargs) -> int | None:
