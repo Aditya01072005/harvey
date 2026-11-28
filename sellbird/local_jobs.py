@@ -1,4 +1,4 @@
-
+import sqlite3
 import json
 import uuid
 import logging
@@ -100,25 +100,84 @@ class LocalJobQueue:
 
         job_id = str(uuid.uuid4())
 
-        await self.store._write(
-            """
-            INSERT INTO local_ai_jobs (
-                id, business_id, product_id,
-                prospect_id, task, status,
-                input_json, model
-            )
-            VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)
-            """,
-            (
-                job_id,
-                business_id,
-                product_id,
-                prospect_id,
-                task,
-                json.dumps(payload, ensure_ascii=False),
-                model,
-            ),
+        input_json = json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
         )
+
+        async with self.store._connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+
+            try:
+                async with db.execute(
+                    """
+                    SELECT * FROM local_ai_jobs
+                    WHERE task = ?
+                    AND business_id IS ?
+                    AND product_id IS ?
+                    AND prospect_id IS ?
+                    AND status IN ('queued', 'running')
+                    LIMIT 1
+                    """,
+                    (
+                        task,
+                        business_id,
+                        product_id,
+                        prospect_id,
+                    ),
+                ) as cursor:
+                    existing = await cursor.fetchone()
+
+                if existing is not None:
+                    raise ValueError(
+                        "This AI task is already queued or running "
+                        "for the selected record. Please wait."
+                    )
+
+                await db.execute(
+                    """
+                    INSERT INTO local_ai_jobs (
+                        id, business_id, product_id,
+                        prospect_id, task, status,
+                        input_json, model
+                    )
+                    VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)
+                    """,
+                    (
+                        job_id,
+                        business_id,
+                        product_id,
+                        prospect_id,
+                        task,
+                        input_json,
+                        model,
+                    ),
+                )
+
+                async with db.execute(
+                    """
+                    SELECT * FROM local_ai_jobs
+                    WHERE id = ?
+                    """,
+                    (job_id,),
+                ) as cursor:
+                    row = await cursor.fetchone()
+
+                result = self.store._decode(row)
+
+                await db.commit()
+
+            except sqlite3.IntegrityError as exc:
+                await db.rollback()
+                raise ValueError(
+                    "The selected record no longer exists "
+                    "or violates a database constraint."
+                ) from exc
+
+            except BaseException:
+                await db.rollback()
+                raise
 
         logger.info(
             "Job queued id=%s task=%s",
@@ -126,7 +185,7 @@ class LocalJobQueue:
             task,
         )
 
-        return await self.get_job(job_id)
+        return result
 
     async def get_job(self, job_id: str):
         return await self.store._fetch_one(
@@ -269,24 +328,83 @@ class LocalJobQueue:
         return updated > 0
 
     async def retry(self, job_id: str):
-        updated = await self.store._write(
-            """
-            UPDATE local_ai_jobs
-            SET status = 'queued',
-                error = '',
-                result_json = '{}',
-                started_at = NULL,
-                completed_at = NULL
-            WHERE id = ?
-            AND status = 'failed'
-            """,
-            (job_id,),
-        )
+        async with self.store._connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
 
-        if updated == 0:
-            raise ValueError("Only failed jobs can be retried")
+            try:
+                async with db.execute(
+                    """
+                    SELECT * FROM local_ai_jobs
+                    WHERE id = ?
+                    """,
+                    (job_id,),
+                ) as cursor:
+                    job = await cursor.fetchone()
 
-        return await self.get_job(job_id)
+                if job is None or job["status"] != "failed":
+                    raise ValueError(
+                        "Only failed jobs can be retried"
+                    )
+
+                async with db.execute(
+                    """
+                    SELECT id FROM local_ai_jobs
+                    WHERE task = ?
+                    AND business_id IS ?
+                    AND product_id IS ?
+                    AND prospect_id IS ?
+                    AND status IN ('queued', 'running')
+                    AND id != ?
+                    LIMIT 1
+                    """,
+                    (
+                        job["task"],
+                        job["business_id"],
+                        job["product_id"],
+                        job["prospect_id"],
+                        job_id,
+                    ),
+                ) as cursor:
+                    existing = await cursor.fetchone()
+
+                if existing is not None:
+                    raise ValueError(
+                        "This AI task is already queued or running "
+                        "for the selected record. Please wait."
+                    )
+
+                await db.execute(
+                    """
+                    UPDATE local_ai_jobs
+                    SET status = 'queued',
+                        error = '',
+                        result_json = '{}',
+                        started_at = NULL,
+                        completed_at = NULL
+                    WHERE id = ?
+                    AND status = 'failed'
+                    """,
+                    (job_id,),
+                )
+
+                async with db.execute(
+                    """
+                    SELECT * FROM local_ai_jobs
+                    WHERE id = ?
+                    """,
+                    (job_id,),
+                ) as cursor:
+                    row = await cursor.fetchone()
+
+                result = self.store._decode(row)
+
+                await db.commit()
+
+            except BaseException:
+                await db.rollback()
+                raise
+
+        return result
 
     async def recover_interrupted(self):
         recovered = await self.store._write(

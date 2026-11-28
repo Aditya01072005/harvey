@@ -91,10 +91,14 @@ async def test_failed_execution(tmp_path):
 async def test_sequential_execution(tmp_path):
     worker, business, _, _ = await setup_worker(tmp_path)
 
-    for _ in range(3):
+    for i in range(3):
+        test_business = await worker.queue.store.create_business(
+            name=f"Sequential Test Business {i}"
+        )
+
         await worker.queue.enqueue(
             "business_profile",
-            business_id=business["id"],
+            business_id=test_business["id"],
         )
 
     active = 0

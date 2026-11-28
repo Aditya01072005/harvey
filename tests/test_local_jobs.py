@@ -105,7 +105,11 @@ async def test_failure_and_retry(tmp_path):
 
 @pytest.mark.asyncio
 async def test_fifo_order(tmp_path):
-    _, queue, business, _, _ = await setup_queue(tmp_path)
+    store, queue, business, _, _ = await setup_queue(tmp_path)
+
+    second_business = await store.create_business(
+        name="Second Test Business"
+    )
 
     first = await queue.enqueue(
         "business_profile",
@@ -114,7 +118,7 @@ async def test_fifo_order(tmp_path):
 
     second = await queue.enqueue(
         "business_profile",
-        business_id=business["id"],
+        business_id=second_business["id"],
     )
 
     claimed = await queue.claim_next()
@@ -268,3 +272,102 @@ async def test_invalid_state_transition(tmp_path):
     saved = await queue.get_job(job["id"])
 
     assert saved["status"] == "queued"
+
+
+@pytest.mark.asyncio
+async def test_duplicate_queued_job_rejected(tmp_path):
+    _, queue, business, _, _ = await setup_queue(tmp_path)
+
+    await queue.enqueue(
+        "business_profile",
+        business_id=business["id"],
+    )
+
+    with pytest.raises(ValueError, match="already queued or running"):
+        await queue.enqueue(
+            "business_profile",
+            business_id=business["id"],
+        )
+
+    jobs = await queue.list_jobs(status="queued")
+    assert len(jobs) == 1
+
+
+@pytest.mark.asyncio
+async def test_duplicate_running_job_rejected(tmp_path):
+    _, queue, business, _, _ = await setup_queue(tmp_path)
+
+    await queue.enqueue(
+        "business_profile",
+        business_id=business["id"],
+    )
+
+    job = await queue.claim_next()
+
+    with pytest.raises(ValueError, match="already queued or running"):
+        await queue.enqueue(
+            "business_profile",
+            business_id=business["id"],
+        )
+
+    await queue.complete(job["id"], {"ok": True})
+
+    new_job = await queue.enqueue(
+        "business_profile",
+        business_id=business["id"],
+    )
+
+    assert new_job["id"] != job["id"]
+
+
+@pytest.mark.asyncio
+async def test_concurrent_duplicate_jobs_rejected(tmp_path):
+    _, queue, business, _, _ = await setup_queue(tmp_path)
+
+    results = await asyncio.gather(
+        queue.enqueue(
+            "business_profile",
+            business_id=business["id"],
+        ),
+        queue.enqueue(
+            "business_profile",
+            business_id=business["id"],
+        ),
+        return_exceptions=True,
+    )
+
+    assert sum(isinstance(r, dict) for r in results) == 1
+    assert sum(isinstance(r, ValueError) for r in results) == 1
+
+    jobs = await queue.list_jobs(status="queued")
+    assert len(jobs) == 1
+
+
+@pytest.mark.asyncio
+async def test_retry_duplicate_active_job_rejected(tmp_path):
+    _, queue, business, _, _ = await setup_queue(tmp_path)
+
+    first = await queue.enqueue(
+        "business_profile",
+        business_id=business["id"],
+    )
+
+    await queue.claim_next()
+    await queue.fail(first["id"], "Test failure")
+
+    second = await queue.enqueue(
+        "business_profile",
+        business_id=business["id"],
+    )
+
+    with pytest.raises(ValueError, match="already queued or running"):
+        await queue.retry(first["id"])
+
+    failed_job = await queue.get_job(first["id"])
+    assert failed_job["status"] == "failed"
+
+    await queue.claim_next()
+    await queue.complete(second["id"], {"ok": True})
+
+    retried = await queue.retry(first["id"])
+    assert retried["status"] == "queued"

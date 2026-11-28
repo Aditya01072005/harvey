@@ -216,6 +216,7 @@ Return only the requested JSON object.
             context["prospect"] = {
                 "company_name": prospect["company_name"],
                 "website": prospect["website"],
+                "contact_name": prospect.get("contact_name", ""),
                 "contact_title": prospect["contact_title"],
                 "source_text": prospect["source_text"][:6000],
                 "source_url": prospect["source_url"],
@@ -473,6 +474,10 @@ Return only the requested JSON object.
                 "company facts. Avoid deceptive claims, fake "
                 "familiarity and guaranteed outcomes. Include "
                 "one optional low-pressure question. "
+                "Use the supplied contact_name in the greeting "
+                "when available. If no contact name is available, "
+                "use a neutral professional greeting. "
+                "Never invent names or use placeholders such as [Name]. "
                 "Generate a draft only."
             ),
             context=context,
@@ -482,6 +487,33 @@ Return only the requested JSON object.
                 "personalization_reason": "",
             },
         )
+
+        # Normalize the greeting using verified contact information.
+        prospect = await self.store.get_prospect(
+            product_id, prospect_id
+        )
+
+        contact_name = " ".join(
+            (prospect.get("contact_name") or "").split()
+        )
+
+        greeting = (
+            f"Hi {contact_name.split()[0]},"
+            if contact_name
+            else "Hello,"
+        )
+
+        body = result["body"].strip()
+        lines = body.splitlines()
+
+        if lines and lines[0].strip().lower().startswith(
+            ("hi ", "hi,", "hello ", "hello,", "dear ", "hey ")
+        ):
+            lines.pop(0)
+
+        body = "\n".join(lines).strip()
+
+        result["body"] = f"{greeting}\n\n{body}"
 
         await self.store.update_prospect(
             product_id,
