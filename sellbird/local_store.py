@@ -350,16 +350,83 @@ class LocalStore:
     # Delete operations
     # ----------------------------------
 
+    async def _safe_delete(
+        self, table, field, value, conditions, params
+    ):
+        allowed = {
+            "local_businesses": "business_id",
+            "local_products": "product_id",
+            "local_product_prospects": "prospect_id",
+        }
+
+        if allowed.get(table) != field:
+            raise ValueError("Invalid deletion scope")
+
+        async with self._connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+
+            try:
+                async with db.execute(
+                    f"""
+                    SELECT COUNT(*) FROM local_ai_jobs
+                    WHERE {field} = ?
+                    AND status IN ('queued', 'running')
+                    """,
+                    (value,),
+                ) as cursor:
+                    row = await cursor.fetchone()
+
+                if row[0] > 0:
+                    raise ValueError(
+                        "Related AI jobs are queued or running. "
+                        "Wait for them to finish before deleting."
+                    )
+
+                cursor = await db.execute(
+                    f"DELETE FROM {table} WHERE {conditions}",
+                    params,
+                )
+
+                deleted = cursor.rowcount > 0
+
+                await db.commit()
+                return deleted
+
+            except BaseException:
+                await db.rollback()
+                raise
+
     async def delete_prospect(
         self, product_id: str, prospect_id: str
     ):
-        return await self._write(
-            """
-            DELETE FROM local_product_prospects
-            WHERE id = ? AND product_id = ?
-            """,
+        return await self._safe_delete(
+            "local_product_prospects",
+            "prospect_id",
+            prospect_id,
+            "id = ? AND product_id = ?",
             (prospect_id, product_id),
-        ) > 0
+        )
+
+    async def delete_product(
+        self, business_id: str, product_id: str
+    ):
+        return await self._safe_delete(
+            "local_products",
+            "product_id",
+            product_id,
+            "id = ? AND business_id = ?",
+            (product_id, business_id),
+        )
+
+    async def delete_business(self, business_id: str):
+        return await self._safe_delete(
+            "local_businesses",
+            "business_id",
+            business_id,
+            "id = ?",
+            (business_id,),
+        )
+
 
     async def delete_product(
         self, business_id: str, product_id: str

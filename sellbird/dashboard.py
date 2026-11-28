@@ -18,6 +18,7 @@ import tempfile
 import time
 import uuid
 from collections.abc import Sequence
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -61,7 +62,44 @@ def _resolve_config_file() -> Path:
 
 # No /docs, /redoc or /openapi.json: the API is for this UI only, and every
 # route except the static shell needs the token (see dashboard_auth).
-app = FastAPI(title="Sellbird Dashboard", docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def dashboard_lifespan(app: FastAPI):
+    from sellbird.local_store import LocalStore
+    from sellbird.local_evidence import LocalEvidenceStore
+    from sellbird.local_worker import LocalJobWorker
+
+    store = LocalStore(db_path=str(DB_PATH))
+    await store.init_db()
+
+    evidence = LocalEvidenceStore(store)
+    worker = LocalJobWorker(store)
+
+    app.state.local_store = store
+    app.state.local_evidence = evidence
+    app.state.local_worker = worker
+
+    await worker.start()
+
+    logger.info("Local intelligence services initialized")
+
+    try:
+        yield
+
+    finally:
+        await worker.stop()
+
+        logger.info("Local intelligence services stopped")
+
+
+app = FastAPI(
+    title="Sellbird Dashboard",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+    lifespan=dashboard_lifespan,
+)
+
 token_store = auth.TokenStore(TOKEN_FILE)
 pane_sessions = auth.PaneSessions()
 AGENT_ACCESS_KEY = "agent_access"   # 'off' cuts the agent off; anything else is on
@@ -4586,6 +4624,9 @@ async def get_instance():
 from sellbird.inbox_routes import router as _inbox_router  # noqa: E402
 
 app.include_router(_inbox_router)
+from sellbird.local_api import router as _local_router
+
+app.include_router(_local_router)
 
 
 # ── Extensions (sellbird.extensions): their routes, after every built-in one,
