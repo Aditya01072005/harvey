@@ -1,0 +1,82 @@
+
+=== OFFLINE EVIDENCE INDEXING ===
+INFO | Loading SentenceTransformer model from C:\Users\chauh\Desktop\EDXSO\Project 2\harvey\models\all-MiniLM-L6-v2.
+python :
+At line:1 char:1
++ python -u test_offline_rag.py 2>&1 | Tee-Object -FilePath evidence/of ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]
+Loading weights: 100%|ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûê| 103/103 [00:00<00:00, 2061.96it/s]
+INFO | Local embedding model loaded: all-MiniLM-L6-v2 device=cpu dimension=384
+INFO | Local embedding inference model=all-MiniLM-L6-v2 texts=1 duration_ms=31500
+{'total_chunks': 1, 'inserted': 1, 'duplicates': 0}
+
+=== OFFLINE CONTEXT RETRIEVAL ===
+INFO | Local embedding inference model=all-MiniLM-L6-v2 texts=1 duration_ms=15
+[
+  {
+    "content": "Demo Retail Group operates 25 retail stores and three warehouses. The company plans to open two additional warehouses. It is hiring inventory managers and currently uses spreadsheets for stock tracking.",
+    "source_url": "",
+    "similarity": 0.4785
+  }
+]
+
+=== OFFLINE AI PROSPECT RESEARCH ===
+INFO | Local embedding inference model=all-MiniLM-L6-v2 texts=1 duration_ms=15
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=prospect_research agent=local_sales_intelligence duration_ms=45375 input_tokens=611 output_tokens=250 success=True
+{
+  "company_summary": "Demo Retail Group operates 25 retail stores and three warehouses, plans to open two additional warehouses, and is hiring inventory managers while using spreadsheets for stock tracking.",
+  "industry": "",
+  "business_activities": [
+    "Operating retail stores",
+    "Managing warehouses",
+    "Hiring inventory managers"
+  ],
+  "observed_facts": [
+    "Demo Retail Group operates 25 retail stores",
+    "Demo Retail Group operates three warehouses",
+    "Demo Retail Group plans to open two additional warehouses",
+    "Demo Retail Group is hiring inventory managers",
+    "Demo Retail Group currently uses spreadsheets for stock tracking"
+  ],
+  "potential_needs": [
+    "Inventory forecasting software to replace spreadsheets",
+    "Warehouse management system for new warehouses",
+    "Automated inventory tracking to improve accuracy"
+  ],
+  "evidence": [
+    "Demo Retail Group operates 25 retail stores and three warehouses. The company plans to open two additional warehouses. It is hiring inventory managers and currently uses spreadsheets for stock tracking."
+  ],
+  "unknowns": [
+    "Industry sector",
+    "Specific warehouse management challenges",
+    "Current inventory accuracy metrics"
+  ]
+}
+
+=== OFFLINE BUYING SIGNALS ===
+INFO | Local embedding inference model=all-MiniLM-L6-v2 texts=1 duration_ms=15
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=buying_signals agent=local_sales_intelligence duration_ms=35312 input_tokens=780 output_tokens=154 success=True
+{
+  "signals": [
+    "Planned expansion of warehouses (2 additional warehouses)",
+    "Hiring inventory managers",
+    "Current use of spreadsheets for stock tracking"
+  ],
+  "evidence": [
+    "Demo Retail Group operates 25 retail stores and three warehouses. The company plans to open two additional warehouses. It is hiring inventory managers and currently uses spreadsheets for stock tracking."
+  ],
+  "signal_strength": "high",
+  "reasoning": "Demo Retail Group is actively expanding warehouse capacity (2 new warehouses), hiring inventory managers, and using spreadsheets for stock tracking, which aligns with Inventory AI's capabilities in inventory forecasting and warehouse management. These are observable actions directly tied to the product's value proposition."
+}
+
+=== DATABASE VERIFICATION ===
+
+OFFLINE RAG INTEGRATION: PASSED

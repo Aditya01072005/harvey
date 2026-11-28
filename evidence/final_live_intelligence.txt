@@ -1,0 +1,271 @@
+
+LOCAL AI SALES INTELLIGENCE TEST
+Provider: Ollama
+Model: qwen3:4b
+Dataset: Fictional demonstration data
+
+============================================================
+[1/8] Business Profile
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=business_profile agent=local_sales_intelligence duration_ms=40344 input_tokens=378 output_tokens=204 success=True
+{
+  "summary": "Demo AI Solutions is an enterprise software company specializing in AI-powered inventory and warehouse management solutions. The company focuses on leveraging artificial intelligence to optimize inventory control and warehouse operations for businesses.",
+  "industry": "Enterprise Software",
+  "value_proposition": "AI-powered inventory and warehouse management solutions that optimize stock levels, reduce operational costs, and improve supply chain efficiency through intelligent data analysis.",
+  "target_markets": [
+    "Retailers",
+    "E-commerce businesses",
+    "Manufacturers",
+    "Logistics companies"
+  ],
+  "strengths": [
+    "AI-driven inventory optimization",
+    "Real-time warehouse management capabilities",
+    "Scalable enterprise software solutions"
+  ],
+  "assumptions": [
+    "The target markets have sufficient data to train and deploy AI models effectively",
+    "The AI solutions can integrate with existing enterprise systems without significant disruption",
+    "The target markets prioritize cost reduction and operational efficiency in their supply chain management"
+  ]
+}
+PASSED | 40.87 seconds
+
+============================================================
+[2/8] Product ICP
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=product_icp agent=local_sales_intelligence duration_ms=42422 input_tokens=663 output_tokens=217 success=True
+{
+  "industries": [
+    "Retail",
+    "E-commerce",
+    "Manufacturing",
+    "Logistics"
+  ],
+  "company_size": "100+ employees",
+  "decision_makers": [
+    "Inventory Managers",
+    "Supply Chain Directors",
+    "Warehouse Managers"
+  ],
+  "pain_points": [
+    "Stock shortages",
+    "Inefficient inventory tracking",
+    "Inaccurate demand forecasting"
+  ],
+  "buying_signals": [
+    "Increased focus on supply chain optimization",
+    "Need for real-time inventory analytics",
+    "Existing enterprise system integration requirements"
+  ],
+  "qualification_criteria": [
+    "Companies with sufficient data for AI model training",
+    "Organizations prioritizing cost reduction and operational efficiency",
+    "Need for scalable enterprise software solutions"
+  ],
+  "disqualification_criteria": [
+    "Companies with limited data for AI model training",
+    "Organizations that do not prioritize cost reduction and operational efficiency",
+    "Lack of integration capabilities with existing enterprise systems"
+  ]
+}
+PASSED | 42.83 seconds
+
+============================================================
+[3/8] Prospect Research
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=prospect_research agent=local_sales_intelligence duration_ms=54514 input_tokens=939 output_tokens=271 success=True
+{
+  "company_summary": "Demo Retail Group operates 25 retail stores and three warehouses, plans to open two additional warehouses, and currently uses spreadsheets for stock tracking while hiring inventory managers.",
+  "industry": "Retail",
+  "business_activities": [
+    "Operating retail stores",
+    "Managing warehouses",
+    "Hiring inventory managers"
+  ],
+  "observed_facts": [
+    "Demo Retail Group operates 25 retail stores",
+    "Demo Retail Group operates three warehouses",
+    "Demo Retail Group plans to open two additional warehouses",
+    "Demo Retail Group uses spreadsheets for stock tracking",
+    "Demo Retail Group is hiring inventory managers"
+  ],
+  "potential_needs": [
+    "Real-time inventory analytics to improve stock tracking",
+    "AI-powered inventory forecasting to reduce stock shortages",
+    "Integration with enterprise systems for scalable warehouse management"
+  ],
+  "evidence": [
+    "Demo Retail Group operates 25 retail stores and three warehouses",
+    "Demo Retail Group plans to open two additional warehouses",
+    "Demo Retail Group uses spreadsheets for stock tracking",
+    "Demo Retail Group is hiring inventory managers"
+  ],
+  "unknowns": [
+    "Current inventory management system capabilities",
+    "Specific warehouse management challenges",
+    "Integration requirements with existing enterprise systems"
+  ]
+}
+PASSED | 54.89 seconds
+
+============================================================
+[4/8] Buying Signals
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=buying_signals agent=local_sales_intelligence duration_ms=47811 input_tokens=1125 output_tokens=176 success=True
+{
+  "signals": [
+    "Hiring inventory managers",
+    "Using spreadsheets for stock tracking",
+    "Planned expansion of warehouses (opening two additional warehouses)"
+  ],
+  "evidence": [
+    "Demo Retail Group operates 25 retail stores and three warehouses, plans to open two additional warehouses, and currently uses spreadsheets for stock tracking while hiring inventory managers."
+  ],
+  "signal_strength": "medium",
+  "reasoning": "Demo Retail Group is hiring inventory managers and using spreadsheets for stock tracking, which aligns with the product's focus on AI-powered inventory optimization. The planned expansion of warehouses indicates growing operational needs that could benefit from real-time inventory analytics and forecasting capabilities. These signals are observable but not yet confirmed purchase intent, as the company is still using spreadsheets and has not explicitly stated adoption of the product."
+}
+PASSED | 48.15 seconds
+
+============================================================
+[5/8] Problem Statement
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=problem_statement agent=local_sales_intelligence duration_ms=54391 input_tokens=1179 output_tokens=213 success=True
+{
+  "problem_statement": "Potential problem: Demo Retail Group uses spreadsheets for stock tracking, which may lead to inefficiencies in inventory management as they expand their warehouse operations.",
+  "potential_business_impact": "Inefficient inventory tracking could result in stock shortages, increased operational costs, and delayed supply chain responses during warehouse expansion.",
+  "product_relevance": "Inventory AI addresses the need for real-time inventory analytics and AI-powered forecasting to reduce stock shortages and improve warehouse management efficiency.",
+  "supporting_evidence": [
+    "Demo Retail Group operates 25 retail stores and three warehouses",
+    "Demo Retail Group plans to open two additional warehouses",
+    "Demo Retail Group uses spreadsheets for stock tracking",
+    "Demo Retail Group is hiring inventory managers"
+  ],
+  "assumptions": [
+    "Spreadsheets are insufficient for handling the scale of inventory as warehouse operations expand",
+    "The current inventory management process lacks real-time data integration capabilities",
+    "Warehouse expansion requires more accurate forecasting to prevent stock shortages"
+  ]
+}
+PASSED | 54.73 seconds
+
+============================================================
+[6/8] Prospect Scoring
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=prospect_scoring agent=local_sales_intelligence duration_ms=60217 input_tokens=1207 output_tokens=247 success=True
+{
+  "icp_fit": 35,
+  "need": 25,
+  "buying_signals": 15,
+  "evidence_quality": 8,
+  "reasoning": "ICP fit: Demo Retail Group is in Retail industry (matches ICP's Retail industry), has 100+ employees (25 stores + 3 warehouses implies more than 100 employees), and decision-makers like Inventory Managers are hiring (matches ICP's decision makers). However, no explicit company size data beyond operations, so 35/40. Need: The prospect has potential needs for real-time inventory analytics and AI-powered forecasting (matches ICP's pain points), but lacks explicit statement of prioritizing cost reduction. 25/30. Buying signals: Hiring inventory managers and using spreadsheets for stock tracking are observable signals (matches ICP's buying signals), but planned warehouse expansion is not explicitly listed as a signal. 15/20. Evidence quality: Evidence is explicit in source text (25 stores, 3 warehouses, spreadsheet usage, hiring inventory managers), but some details like integration requirements are unknown. 8/10.",
+  "score": 83
+}
+PASSED | 60.57 seconds
+
+============================================================
+[7/8] Personalized Outreach
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=personalized_outreach agent=local_sales_intelligence duration_ms=50733 input_tokens=1169 output_tokens=181 success=True
+{
+  "subject": "AI-powered inventory insights for Demo Retail Group's expansion",
+  "body": "Hello,\n\nDemo Retail Group's recent expansion to 25 stores and three warehouses, combined with plans to open two additional warehouses, highlights a growing need for efficient inventory management. Your current use of spreadsheets for stock tracking aligns with our focus on AI-driven solutions that reduce stock shortages and automate inventory tracking.\n\nGiven your hiring of inventory managers and the scale of operations, IΓÇÖd appreciate your perspective: Are you exploring real-time inventory analytics to support upcoming warehouse expansions?\n\nBest regards,\nDemo AI Solutions",
+  "personalization_reason": "Demo Retail Group operates 25 retail stores and three warehouses, plans to open two additional warehouses, uses spreadsheets for stock tracking, and is hiring inventory managers (per prospect source_text)."
+}
+PASSED | 51.11 seconds
+
+============================================================
+[8/8] Reply Classification
+INFO | HTTP Request: GET http://127.0.0.1:11434/api/tags "HTTP/1.1 200 OK"
+INFO | HTTP Request: POST http://127.0.0.1:11434/api/generate "HTTP/1.1 200 OK"
+INFO | Ollama inference model=qwen3:4b task=reply_classification agent=local_sales_intelligence duration_ms=40077 input_tokens=1172 output_tokens=94 success=True
+{
+  "intent": "interested",
+  "sentiment": "positive",
+  "reasoning": "The prospect explicitly states they are interested in inventory automation and requests pricing and a demonstration, indicating active interest in the product. The context shows they use spreadsheets for stock tracking and are hiring inventory managers, aligning with the product's value proposition for inventory optimization.",
+  "recommended_action": "Send pricing details and schedule a demonstration for Demo Retail Group"
+}
+PASSED | 40.38 seconds
+
+============================================================
+FINAL TEST SUMMARY
+Passed: 8/8
+Failed: 0/8
+Total time: 393.52 seconds
+
+PERSISTED PROSPECT DATA
+{
+  "id": "5b0eef27-25b7-4f2e-9cd6-9a91a04d3207",
+  "product_id": "a83eb048-22ce-4609-9f77-b7fc04d3419b",
+  "company_name": "Demo Retail Group",
+  "website": "",
+  "contact_name": "",
+  "contact_title": "Operations Manager",
+  "contact_email": "",
+  "source_text": "Demo Retail Group operates 25 retail stores and three warehouses. The company announced plans to open two additional warehouses. It is hiring inventory managers and currently uses spreadsheets for stock tracking.",
+  "source_url": "",
+  "problem_statement": "Potential problem: Demo Retail Group uses spreadsheets for stock tracking, which may lead to inefficiencies in inventory management as they expand their warehouse operations.",
+  "score": 83,
+  "score_reason": "ICP fit: Demo Retail Group is in Retail industry (matches ICP's Retail industry), has 100+ employees (25 stores + 3 warehouses implies more than 100 employees), and decision-makers like Inventory Managers are hiring (matches ICP's decision makers). However, no explicit company size data beyond operations, so 35/40. Need: The prospect has potential needs for real-time inventory analytics and AI-powered forecasting (matches ICP's pain points), but lacks explicit statement of prioritizing cost reduction. 25/30. Buying signals: Hiring inventory managers and using spreadsheets for stock tracking are observable signals (matches ICP's buying signals), but planned warehouse expansion is not explicitly listed as a signal. 15/20. Evidence quality: Evidence is explicit in source text (25 stores, 3 warehouses, spreadsheet usage, hiring inventory managers), but some details like integration requirements are unknown. 8/10.",
+  "reply_text": "Thanks for reaching out. We are interested in inventory automation. Can you share pricing and arrange a demonstration?",
+  "status": "new",
+  "created_at": "2026-11-28 11:40:18",
+  "updated_at": "2026-11-28 11:46:51",
+  "research": {
+    "company_summary": "Demo Retail Group operates 25 retail stores and three warehouses, plans to open two additional warehouses, and currently uses spreadsheets for stock tracking while hiring inventory managers.",
+    "industry": "Retail",
+    "business_activities": [
+      "Operating retail stores",
+      "Managing warehouses",
+      "Hiring inventory managers"
+    ],
+    "observed_facts": [
+      "Demo Retail Group operates 25 retail stores",
+      "Demo Retail Group operates three warehouses",
+      "Demo Retail Group plans to open two additional warehouses",
+      "Demo Retail Group uses spreadsheets for stock tracking",
+      "Demo Retail Group is hiring inventory managers"
+    ],
+    "potential_needs": [
+      "Real-time inventory analytics to improve stock tracking",
+      "AI-powered inventory forecasting to reduce stock shortages",
+      "Integration with enterprise systems for scalable warehouse management"
+    ],
+    "evidence": [
+      "Demo Retail Group operates 25 retail stores and three warehouses",
+      "Demo Retail Group plans to open two additional warehouses",
+      "Demo Retail Group uses spreadsheets for stock tracking",
+      "Demo Retail Group is hiring inventory managers"
+    ],
+    "unknowns": [
+      "Current inventory management system capabilities",
+      "Specific warehouse management challenges",
+      "Integration requirements with existing enterprise systems"
+    ]
+  },
+  "signals": [
+    "Hiring inventory managers",
+    "Using spreadsheets for stock tracking",
+    "Planned expansion of warehouses (opening two additional warehouses)"
+  ],
+  "outreach": {
+    "subject": "AI-powered inventory insights for Demo Retail Group's expansion",
+    "body": "Hello,\n\nDemo Retail Group's recent expansion to 25 stores and three warehouses, combined with plans to open two additional warehouses, highlights a growing need for efficient inventory management. Your current use of spreadsheets for stock tracking aligns with our focus on AI-driven solutions that reduce stock shortages and automate inventory tracking.\n\nGiven your hiring of inventory managers and the scale of operations, I\u2019d appreciate your perspective: Are you exploring real-time inventory analytics to support upcoming warehouse expansions?\n\nBest regards,\nDemo AI Solutions",
+    "personalization_reason": "Demo Retail Group operates 25 retail stores and three warehouses, plans to open two additional warehouses, uses spreadsheets for stock tracking, and is hiring inventory managers (per prospect source_text)."
+  },
+  "reply_classification": {
+    "intent": "interested",
+    "sentiment": "positive",
+    "reasoning": "The prospect explicitly states they are interested in inventory automation and requests pricing and a demonstration, indicating active interest in the product. The context shows they use spreadsheets for stock tracking and are hiring inventory managers, aligning with the product's value proposition for inventory optimization.",
+    "recommended_action": "Send pricing details and schedule a demonstration for Demo Retail Group"
+  }
+}
+
+LIVE AI INTELLIGENCE: PASSED
