@@ -6,6 +6,10 @@ A fully local, multi-product AI sales intelligence application built by extendin
 - **Project:** EDXSO AI Engineer Internship Assignment
 - **License:** AGPL-3.0-only
 
+## Demo Video
+
+[Watch the complete project demonstration](https://drive.google.com/file/d/17rqfA8h_a2aOb1N4xzzn-Bsv09t-bEwS/view?usp=sharing)
+
 ## Overview
 
 Harvey helps businesses understand their target customers, research prospects, identify buying signals, prioritize opportunities and generate personalized outreach drafts using locally hosted AI models.
